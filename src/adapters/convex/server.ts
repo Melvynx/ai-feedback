@@ -1,12 +1,16 @@
 import {
   defineTable,
+  type FunctionReference,
   type GenericDataModel,
   type GenericMutationCtx,
   type GenericQueryCtx,
+  httpActionGeneric,
+  internalMutationGeneric,
   mutationGeneric,
   queryGeneric,
 } from "convex/server";
 import { type GenericId, v } from "convex/values";
+import { createAgentHandler } from "../../agent/handler";
 import type {
   FeedbackAuthor,
   FeedbackRecord,
@@ -36,6 +40,8 @@ const authorValidator = v.object({
   image: v.union(v.string(), v.null()),
 });
 
+const statusValidator = v.union(v.literal("open"), v.literal("resolved"));
+
 /** Strokes are stored as `[x, y]` pairs: Convex has no tuple type, so each point is a 2-number array. */
 const strokesValidator = v.array(v.array(v.array(v.number())));
 
@@ -54,7 +60,7 @@ export const feedbackTable = defineTable({
   strokes: strokesValidator,
   viewportWidth: v.number(),
   viewportHeight: v.number(),
-  status: v.union(v.literal("open"), v.literal("resolved")),
+  status: statusValidator,
   authorId: v.string(),
   author: authorValidator,
   replies: v.array(
@@ -63,12 +69,14 @@ export const feedbackTable = defineTable({
       text: v.string(),
       author: authorValidator,
       isAdmin: v.boolean(),
+      isAgent: v.optional(v.boolean()),
       createdAt: v.number(),
     }),
   ),
   resolvedAt: v.union(v.number(), v.null()),
 })
   .index("by_path", ["path"])
+  .index("by_status", ["status"])
   .index("by_author", ["authorId"]);
 
 /** The signed-in person, as your app knows them. */
@@ -142,7 +150,7 @@ function randomId() {
  * `convex/` folder, e.g. `convex/aiFeedback.ts`:
  *
  * ```ts
- * export const { viewer, list, create, reply, setStatus, remove } =
+ * export const { viewer, list, create, reply, setStatus, remove, agent } =
  *   feedbackFunctions({ getViewer: async (ctx) => ... });
  * ```
  */
@@ -317,10 +325,7 @@ export function feedbackFunctions(options: FeedbackFunctionsOptions) {
   });
 
   const setStatus = mutationGeneric({
-    args: {
-      id: v.string(),
-      status: v.union(v.literal("open"), v.literal("resolved")),
-    },
+    args: { id: v.string(), status: statusValidator },
     handler: async (ctx, args) => {
       const current = await requireViewer(ctx);
       if (!current.isAdmin) throw new Error("Admins only.");
@@ -347,5 +352,82 @@ export function feedbackFunctions(options: FeedbackFunctionsOptions) {
     },
   });
 
-  return { viewer, list, listAll, create, reply, setStatus, remove };
+  /**
+   * What `feedbackAgentRoute` calls. Internal: only your deployment can run it,
+   * so the token is checked in one place, the route.
+   */
+  const agent = internalMutationGeneric({
+    args: {
+      action: v.union(v.literal("list"), v.literal("reply"), v.literal("setStatus")),
+      path: v.optional(v.string()),
+      status: v.optional(statusValidator),
+      id: v.optional(v.string()),
+      text: v.optional(v.string()),
+      name: v.optional(v.string()),
+    },
+    handler: async (ctx, args): Promise<FeedbackRecord[] | FeedbackRecord | null> => {
+      const { action, path, status } = args;
+      if (action === "list") {
+        const notes = ctx.db.query(table);
+        const docs = path
+          ? notes.withIndex("by_path", (q) => q.eq("path", path))
+          : status
+            ? notes.withIndex("by_status", (q) => q.eq("status", status))
+            : notes;
+        return ((await docs.collect()) as FeedbackDoc[]).map(toRecord);
+      }
+
+      const id = ctx.db.normalizeId(table, args.id ?? "");
+      const doc = id ? ((await ctx.db.get(id)) as FeedbackDoc | null) : null;
+      if (!id || !doc) return null;
+      if (action === "reply") {
+        const reply = {
+          id: randomId(),
+          text: args.text ?? "",
+          author: { id: "agent", name: args.name ?? "Agent", email: "", image: null },
+          isAdmin: false,
+          isAgent: true,
+          createdAt: Date.now(),
+        };
+        await ctx.db.patch(id, { replies: [...doc.replies, reply] });
+      } else if (status) {
+        await ctx.db.patch(id, {
+          status,
+          resolvedAt: status === "resolved" ? Date.now() : null,
+        });
+      }
+      return toRecord((await ctx.db.get(id)) as FeedbackDoc);
+    },
+  });
+
+  return { viewer, list, listAll, create, reply, setStatus, remove, agent };
+}
+
+/**
+ * The HTTP route behind `npx @melvynx/ai-feedback`, for your `convex/http.ts`:
+ *
+ * ```ts
+ * http.route(feedbackAgentRoute(internal.aiFeedback.agent));
+ * ```
+ *
+ * Reads the secret from the `AI_FEEDBACK_TOKEN` environment variable of the deployment.
+ */
+export function feedbackAgentRoute(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  agent: FunctionReference<"mutation", "internal", any, any>,
+  options: { path?: string } = {},
+) {
+  return {
+    path: options.path ?? "/ai-feedback",
+    method: "POST" as const,
+    handler: httpActionGeneric((ctx, request) =>
+      createAgentHandler({
+        token: process.env.AI_FEEDBACK_TOKEN,
+        list: (input) => ctx.runMutation(agent, { action: "list", ...input }),
+        reply: ({ id, reply }) =>
+          ctx.runMutation(agent, { action: "reply", id, text: reply.text, name: reply.author.name }),
+        setStatus: (input) => ctx.runMutation(agent, { action: "setStatus", ...input }),
+      })(request),
+    ),
+  };
 }

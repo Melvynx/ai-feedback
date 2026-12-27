@@ -1,6 +1,6 @@
 import { feedbackFunctions } from "@melvynx/ai-feedback/convex/server";
 
-export const { viewer, list, listAll, create, reply, setStatus, remove } =
+export const { viewer, list, listAll, create, reply, setStatus, remove, agent } =
   feedbackFunctions({
     getViewer: async (ctx) => {
       const identity = await ctx.auth.getUserIdentity();

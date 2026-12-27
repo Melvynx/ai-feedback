@@ -45,6 +45,7 @@ function loopAround(selector: string): FeedbackPoint[][] {
 export function createDemoStore(copy: Copy, path: string) {
   const you = { id: "you", name: copy.demo.you, email: "", image: null };
   const client = { id: "client", name: copy.demo.client, email: "", image: null };
+  const agent = { id: "agent", name: "Claude Code", email: "", image: null };
   const listeners = new Set<() => void>();
   let memory: Saved = { notes: [], hidden: [] };
 
@@ -88,8 +89,9 @@ export function createDemoStore(copy: Copy, path: string) {
           {
             id: "sample-reply",
             text: copy.demo.heroReply,
-            author: you,
-            isAdmin: true,
+            author: agent,
+            isAdmin: false,
+            isAgent: true,
             createdAt: "2026-12-26T08:02:00.000Z",
           },
         ],

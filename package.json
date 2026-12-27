@@ -1,6 +1,6 @@
 {
   "name": "@melvynx/ai-feedback",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "A drop-in feedback toolbar for any React app: comment, draw and discuss right on the page. Storage goes through adapters (Convex included).",
   "license": "MIT",
   "homepage": "https://ai-feedback.melvynx.dev",
@@ -13,6 +13,9 @@
   "sideEffects": [
     "*.css"
   ],
+  "bin": {
+    "ai-feedback": "./dist/cli.js"
+  },
   "files": [
     "dist",
     "README.md",
@@ -22,6 +25,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./agent": {
+      "types": "./dist/agent.d.ts",
+      "import": "./dist/agent.js"
     },
     "./convex": {
       "types": "./dist/convex/client.d.ts",

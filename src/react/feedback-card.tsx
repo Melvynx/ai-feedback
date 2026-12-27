@@ -88,7 +88,11 @@ export function FeedbackCard(props: {
       }}
     >
       <div className="flex items-center gap-2">
-        <Avatar name={record.author.name} image={record.author.image} />
+        <Avatar
+          name={record.author.name}
+          image={record.author.image}
+          isAdmin={viewer?.isAdmin && viewer.id === record.author.id}
+        />
         <div className="min-w-0 flex-1">
           <p className="truncate text-[13px] font-semibold">
             <span className="tabular-nums">#{props.number}</span> ·{" "}
@@ -126,7 +130,7 @@ export function FeedbackCard(props: {
       {replies.length ? (
         <div
           ref={threadRef}
-          className="flex max-h-60 flex-col gap-2.5 overflow-y-auto overscroll-contain border-t border-white/10 pt-2.5"
+          className="relative -mx-1 flex max-h-60 flex-col gap-3 overflow-y-auto overscroll-contain border-t border-white/10 px-1 pt-3"
         >
           <AnimatePresence initial={false}>
             {replies.map((item) => (
@@ -141,15 +145,20 @@ export function FeedbackCard(props: {
                 transition={{ duration: 0.3, ease: EASE }}
                 className="flex gap-2"
               >
-                <Avatar name={item.author.name} image={item.author.image} />
+                <Avatar
+                  name={item.author.name}
+                  image={item.author.image}
+                  isAdmin={item.isAdmin}
+                  isAgent={item.isAgent}
+                />
                 <div className="min-w-0 flex-1">
                   <p className="flex items-center gap-1.5 text-[11px] text-zinc-400">
                     <span className="truncate font-semibold text-zinc-200">
                       {item.author.name}
                     </span>
-                    {item.isAdmin ? (
-                      <span className="rounded-full bg-violet-600/20 px-1.5 text-[10px] font-semibold text-violet-300">
-                        Admin
+                    {item.isAgent || item.isAdmin ? (
+                      <span className="sr-only">
+                        {item.isAgent ? "(agent)" : "(admin)"}
                       </span>
                     ) : null}
                     <span className="shrink-0">

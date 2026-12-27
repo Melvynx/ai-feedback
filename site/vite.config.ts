@@ -16,7 +16,7 @@ function codePlugin(): Plugin {
       const file = id.slice(0, -5);
       this.addWatchFile(file);
       const raw = (await readFile(file, "utf8")).trim();
-      const lang = file.endsWith("tsx") ? "tsx" : "ts";
+      const lang = { tsx: "tsx", sh: "bash" }[file.split(".").at(-1) ?? ""] ?? "ts";
       const html = await codeToHtml(raw, { lang, theme: "vesper", colorReplacements: { "#8b8b8b94": "#a1a1aa" } });
       return `export default ${JSON.stringify({ raw, html })}`;
     },

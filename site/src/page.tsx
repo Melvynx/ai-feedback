@@ -2,15 +2,24 @@ import {
   ArrowDownIcon, ArrowLeftIcon, ArrowRightIcon, ArrowUpIcon, ChatCircleTextIcon, CheckIcon, CopyIcon,
 } from "@phosphor-icons/react/ssr";
 import { FeedbackToolbar, type FeedbackRecord } from "@melvynx/ai-feedback";
+import { describeFeedback } from "@melvynx/ai-feedback/agent";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import type { Copy } from "./copy";
 import { createDemoStore, dockToolbar, HERO_NOTE, startComment } from "./demo-store";
+import agentCommands from "./snippets/agent/commands.sh?code";
+import agentRoute from "./snippets/agent/route.ts?code";
+import agentSetupApi from "./snippets/agent/setup-api.sh?code";
+import agentSetupConvex from "./snippets/agent/setup-convex.sh?code";
 import apiAdapter from "./snippets/api-adapter.ts?code";
 import feedbackConvex from "./snippets/app/feedback-convex.tsx?code";
 import feedbackLocal from "./snippets/app/feedback-local.tsx?code";
 import convexFunctions from "./snippets/convex/aiFeedback.ts?code";
+import convexHttp from "./snippets/convex/http.ts?code";
 import convexSchema from "./snippets/convex/schema.ts?code";
 import localAdapter from "./snippets/local-adapter.ts?code";
+
+type Backend = "convex" | "api";
 
 const INSTALL = "npm install @melvynx/ai-feedback motion";
 const NPM = "https://www.npmjs.com/package/@melvynx/ai-feedback";
@@ -111,9 +120,9 @@ function Rows(props: { title: string; head: Copy["docs"]["head"]; rows: string[]
   );
 }
 
-function Step(props: { number: number; text: string[]; children?: ReactNode }) {
+function Step(props: { number: number; id?: string; text: string[]; children?: ReactNode }) {
   return (
-    <li className="grid gap-x-14 gap-y-6 border-t border-line py-10 lg:grid-cols-[20rem_minmax(0,1fr)]">
+    <li id={props.id} className="grid gap-x-14 gap-y-6 border-t border-line py-10 lg:grid-cols-[20rem_minmax(0,1fr)]">
       <div>
         <h3 className="flex items-start gap-3.5 text-2xl leading-tight font-semibold tracking-[-0.015em]">
           <span className="grid size-8 shrink-0 place-items-center rounded-full rounded-bl-none bg-pin font-sans text-sm font-bold text-white tabular-nums">
@@ -128,22 +137,29 @@ function Step(props: { number: number; text: string[]; children?: ReactNode }) {
   );
 }
 
-/** What the live panel shows: the real record, with long drawings shortened. */
-function describe(note: FeedbackRecord) {
-  const points = note.strokes.reduce((total, stroke) => total + stroke.length, 0);
-  const { selector, ratioX, ratioY } = note.anchor;
-  return JSON.stringify(
-    {
-      path: note.path,
-      text: note.text,
-      selector,
-      position: `${Math.round(ratioX * 100)}% x, ${Math.round(ratioY * 100)}% y`,
-      screen: `${note.viewportWidth}x${note.viewportHeight}`,
-      drawing: points ? `${points} points` : null,
-      status: note.status,
-    },
-    null,
-    2,
+/** What the live panel shows: the note exactly as the agent's `list` command prints it. */
+const describe = (note: FeedbackRecord) => JSON.stringify(describeFeedback(note), null, 2);
+
+/** One choice shared by two steps, so a click can also resize the step above: the clicked tab stays put. */
+function BackendTabs(props: { copy: Copy["tutorial"]["tabs"]; value: Backend; onChange: (backend: Backend) => void }) {
+  return (
+    <div role="group" aria-label={props.copy.label} className="flex w-fit gap-1 rounded-full bg-paper p-1">
+      {(["convex", "api"] as const).map((tab) => (
+        <button
+          key={tab}
+          type="button"
+          aria-pressed={props.value === tab}
+          onClick={({ currentTarget }) => {
+            const before = currentTarget.getBoundingClientRect().top;
+            flushSync(() => props.onChange(tab));
+            window.scrollBy({ top: currentTarget.getBoundingClientRect().top - before, behavior: "instant" });
+          }}
+          className={`min-h-11 rounded-full px-5 font-medium transition-colors duration-150 ${props.value === tab ? "bg-ink text-white" : "text-soft hover:text-ink"}`}
+        >
+          {props.copy[tab]}
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -153,7 +169,7 @@ export function Page({ copy }: { copy: Copy }) {
   const [wide, setWide] = useState(false);
   const [note, setNote] = useState<FeedbackRecord | null>(null);
   const [cardNotes, setCardNotes] = useState(0);
-  const [backend, setBackend] = useState<"convex" | "api">("convex");
+  const [backend, setBackend] = useState<Backend>("convex");
 
   useEffect(() => {
     const demo = createDemoStore(copy, copy.path);
@@ -268,6 +284,8 @@ export function Page({ copy }: { copy: Copy }) {
             <h2 className={H2}>{agent.title}</h2>
             <p className={`mt-6 ${LEAD}`}>{agent.text}</p>
             <p className={`mt-4 ${LEAD}`}>{agent.text2}</p>
+            <div className="mt-8 grid"><Code file="Terminal" code={agentCommands} copy={copy} /></div>
+            <a href="#agent" className="mt-4 inline-flex min-h-11 items-center font-medium underline decoration-pin underline-offset-4 hover:text-pin">{agent.setup}</a>
           </div>
           <figure className="min-w-0 rounded-3xl bg-code p-2 text-zinc-100">
             <figcaption className="flex flex-wrap items-center justify-between gap-x-4 pl-4 text-sm text-zinc-300">
@@ -331,19 +349,7 @@ export function Page({ copy }: { copy: Copy }) {
                 <Code file="app/feedback.tsx" code={feedbackLocal} copy={copy} />
               </Step>
               <Step number={4} text={tutorial.steps.backend}>
-                <div role="group" aria-label={tutorial.tabs.label} className="flex w-fit gap-1 rounded-full bg-paper p-1">
-                  {(["convex", "api"] as const).map((tab) => (
-                    <button
-                      key={tab}
-                      type="button"
-                      aria-pressed={backend === tab}
-                      onClick={() => setBackend(tab)}
-                      className={`min-h-11 rounded-full px-5 font-medium transition-colors duration-150 ${backend === tab ? "bg-ink text-white" : "text-soft hover:text-ink"}`}
-                    >
-                      {tutorial.tabs[tab]}
-                    </button>
-                  ))}
-                </div>
+                <BackendTabs copy={tutorial.tabs} value={backend} onChange={setBackend} />
                 {backend === "convex" ? (
                   <>
                     <Code file="convex/schema.ts" code={convexSchema} copy={copy} />
@@ -358,7 +364,25 @@ export function Page({ copy }: { copy: Copy }) {
                   </>
                 )}
               </Step>
-              <Step number={5} text={tutorial.steps.who} />
+              <Step number={5} id="agent" text={tutorial.steps.agent}>
+                <BackendTabs copy={tutorial.tabs} value={backend} onChange={setBackend} />
+                {backend === "convex" ? (
+                  <>
+                    <Code file="convex/http.ts" code={convexHttp} copy={copy} />
+                    <Code file="Terminal" code={agentSetupConvex} copy={copy} />
+                    <p className="leading-relaxed text-soft">{tutorial.agentConvexNote}</p>
+                  </>
+                ) : (
+                  <>
+                    <Code file="app/api/feedback/agent/route.ts" code={agentRoute} copy={copy} />
+                    <Code file="Terminal" code={agentSetupApi} copy={copy} />
+                    <p className="leading-relaxed text-soft">{tutorial.agentApiNote}</p>
+                  </>
+                )}
+                <p className="mt-2 leading-relaxed">{tutorial.agentUse}</p>
+                <CommandLine text={tutorial.agentRule} label={tutorial.copy} done={copy.copied} />
+              </Step>
+              <Step number={6} text={tutorial.steps.who} />
             </ol>
           </div>
         </section>
@@ -369,6 +393,7 @@ export function Page({ copy }: { copy: Copy }) {
             <Rows title={docs.props} head={docs.head} rows={docs.propRows} />
             <Rows title={docs.adapter} head={docs.head} rows={docs.adapterRows} />
             <Rows title={docs.convex} head={docs.head} rows={docs.convexRows} />
+            <Rows title={docs.commands} head={docs.head} rows={docs.commandRows} />
           </div>
         </section>
 

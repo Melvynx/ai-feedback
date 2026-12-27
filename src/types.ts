@@ -29,6 +29,8 @@ export type FeedbackReply = {
   text: string;
   author: FeedbackAuthor;
   isAdmin: boolean;
+  /** Written by a coding agent through the agent route. */
+  isAgent?: boolean;
   /** ISO date. */
   createdAt: string;
 };

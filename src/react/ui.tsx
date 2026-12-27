@@ -7,6 +7,7 @@ import {
 import { useRef, type CSSProperties, type ReactNode } from "react";
 import type { FeedbackPoint } from "../types";
 import { UI_ATTRIBUTE, type Point } from "./geometry";
+import { AgentIcon } from "./icons";
 
 export const Z_TOP = 2147483000;
 export const Z_LAYER = Z_TOP - 1;
@@ -189,19 +190,23 @@ export function ToolbarButton(props: {
   );
 }
 
+/** A face, an initial or the agent's robot. A violet ring marks an admin. */
 export function Avatar(props: {
   name: string;
   image: string | null;
-  className?: string;
+  isAdmin?: boolean;
+  isAgent?: boolean;
 }) {
-  if (props.image) {
+  const ring = "outline-2 outline-offset-2 outline-violet-500";
+
+  if (props.image && !props.isAgent) {
     return (
       <img
         src={props.image}
         alt=""
         className={cn(
-          "size-6 shrink-0 rounded-full outline -outline-offset-1 outline-white/10",
-          props.className,
+          "size-6 shrink-0 rounded-full",
+          props.isAdmin ? ring : "outline -outline-offset-1 outline-white/10",
         )}
       />
     );
@@ -209,12 +214,18 @@ export function Avatar(props: {
 
   return (
     <span
+      aria-hidden="true"
       className={cn(
-        "flex size-6 shrink-0 items-center justify-center rounded-full bg-zinc-700 text-[11px] font-semibold text-white",
-        props.className,
+        "flex size-6 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold text-white",
+        props.isAgent ? "bg-violet-600" : "bg-zinc-700",
+        props.isAdmin && ring,
       )}
     >
-      {props.name.slice(0, 1).toUpperCase()}
+      {props.isAgent ? (
+        <AgentIcon className="size-3.5" />
+      ) : (
+        props.name.slice(0, 1).toUpperCase()
+      )}
     </span>
   );
 }

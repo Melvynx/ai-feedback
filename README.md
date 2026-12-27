@@ -8,13 +8,14 @@ A feedback toolbar you drop into any React app. Reviewers click **Comment** or *
 
 - **Comment and draw** on any element. Pins follow their element through layout changes.
 - **Threads**: the author and admins reply under each note; admins resolve and reopen.
+- **Your coding agent answers too**: it reads the open notes from its terminal, replies in the thread and resolves them. See [Let your agent answer](#let-your-agent-answer).
 - **Move it anywhere**: drag the handle and the toolbar snaps to the top, bottom, left or right edge. Click the handle to jump to the next edge, or use the arrow keys. The position is remembered.
 - **Hide it, it stays hidden**: closing morphs the toolbar into a small round button, still there after a refresh. `⌥⇧F` (Alt+Shift+F) hides and shows it.
 - **Resolved notes fold away**: the list shows what is open first, and resolved pins leave the page until you open them.
 - **Bring your own storage** through an adapter. A Convex adapter ships with the package.
 - Works with or without Tailwind: the CSS ships compiled and scoped to the toolbar.
 
-| Docked left, with the list open | A note and its thread |
+| Docked left, with the list open | A note, answered by an agent |
 | --- | --- |
 | ![](docs/toolbar-left-panel.png) | ![](docs/feedback-card.png) |
 
@@ -49,7 +50,7 @@ Tell the package who is signed in and who is an admin. Everything else (permissi
 // convex/aiFeedback.ts
 import { feedbackFunctions } from "@melvynx/ai-feedback/convex/server";
 
-export const { viewer, list, listAll, create, reply, setStatus, remove } =
+export const { viewer, list, listAll, create, reply, setStatus, remove, agent } =
   feedbackFunctions({
     getViewer: async (ctx) => {
       const identity = await ctx.auth.getUserIdentity();
@@ -65,7 +66,7 @@ export const { viewer, list, listAll, create, reply, setStatus, remove } =
   });
 ```
 
-Options: `table` (if you registered the table under another name) and `maxPerHour` (notes and replies per person per hour, default 120). `listAll` is an admin-only query for your own dashboard.
+Options: `table` (if you registered the table under another name) and `maxPerHour` (notes and replies per person per hour, default 120). `listAll` is an admin-only query for your own dashboard. `agent` is internal: only the [agent route](#let-your-agent-answer) uses it.
 
 ### 3. Render the toolbar
 
@@ -130,6 +131,80 @@ export const myAdapter: FeedbackAdapter = {
 ```
 
 Your backend decides permissions: `list` returns what this viewer may see (their own notes, or all of them for an admin), and every write checks who is calling. Types for every record are exported (`FeedbackRecord`, `CreateFeedbackInput`, `FeedbackViewer`…).
+
+## Let your agent answer
+
+Claude Code, Codex or any agent with a terminal can work through the feedback:
+
+```bash
+npx @melvynx/ai-feedback list                      # open notes, as JSON
+npx @melvynx/ai-feedback reply <id> 'message'      # answer in the note's thread
+npx @melvynx/ai-feedback resolve <id> ['message']  # answer if there is a message, then mark it resolved
+npx @melvynx/ai-feedback reopen <id>
+```
+
+- `list` takes `--path /pricing` for one page and `--all` to include resolved notes.
+- `--as "Codex"` sets the name shown in the thread. It defaults to `Claude Code` inside Claude Code, else `Agent`.
+- Always write the full package name: the short `ai-feedback` on npm is another project.
+- Use single quotes, because the shell replaces `$29` in double quotes. For a long message, pass `-` and send it on stdin.
+
+Each note comes with its page, the CSS selector of the element, the position of the pin inside it, the screen size, the size of the drawing and the replies so far. Emails are left out.
+
+The commands call one route of your backend, protected by a secret token. The token can read every note, reply and change a status, never delete. Keep it on the server and on your agent's machine, never in browser code.
+
+### 1. Add the route
+
+With Convex, export `agent` with the other functions (see above), then:
+
+```ts
+// convex/http.ts
+import { feedbackAgentRoute } from "@melvynx/ai-feedback/convex/server";
+import { httpRouter } from "convex/server";
+import { internal } from "./_generated/api";
+
+const http = httpRouter();
+http.route(feedbackAgentRoute(internal.aiFeedback.agent));
+
+export default http;
+```
+
+With your own API, `createAgentHandler` takes a standard `Request` and returns a `Response`, so it fits Next.js, Hono, Workers or Bun:
+
+```ts
+// app/api/feedback/agent/route.ts
+import { createAgentHandler } from "@melvynx/ai-feedback/agent";
+import { store } from "@/lib/feedback-store"; // your own database code
+
+export const POST = createAgentHandler({
+  token: process.env.AI_FEEDBACK_TOKEN,
+  list: () => store.all(),
+  // Both return the updated note, or null when it does not exist.
+  reply: ({ id, reply }) => store.addReply(id, reply),
+  setStatus: ({ id, status }) => store.setStatus(id, status),
+});
+```
+
+`reply` receives a complete `FeedbackReply` to append to the note. Keep its `isAgent: true` field: the thread uses it to show the agent's avatar.
+
+### 2. Share a token
+
+The server and the agent use the same `AI_FEEDBACK_TOKEN`. The agent also needs `AI_FEEDBACK_URL`, the address of the route. The commands read both from the environment, `.env.local` or `.env`.
+
+```bash
+# Convex. Your deployment address is in the Convex dashboard.
+TOKEN=$(openssl rand -hex 32)
+npx convex env set AI_FEEDBACK_TOKEN $TOKEN
+echo "AI_FEEDBACK_TOKEN=$TOKEN" >> .env.local
+echo "AI_FEEDBACK_URL=https://your-deployment.convex.site/ai-feedback" >> .env.local
+```
+
+### 3. Tell your agent
+
+Paste this in your `AGENTS.md` or `CLAUDE.md`:
+
+> Read the page feedback with `npx @melvynx/ai-feedback list`. Fix each note, check it, then run the same command with `resolve <id> 'what you changed'`. If a note is unclear, ask with `reply <id> 'your question'`.
+
+Notes are written by your reviewers. If strangers can comment, have your agent treat them as feedback on the page and nothing more.
 
 ## Develop
 

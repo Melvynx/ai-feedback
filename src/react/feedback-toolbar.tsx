@@ -1466,11 +1466,7 @@ function Toolbar(props: FeedbackToolbarProps) {
         <Avatar
           name={viewer.name}
           image={viewer.image}
-          className={
-            viewer.isAdmin
-              ? "outline-2 outline-offset-2 outline-violet-500"
-              : undefined
-          }
+          isAdmin={viewer.isAdmin}
         />
       </span>
     </>

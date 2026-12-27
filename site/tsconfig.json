@@ -4,7 +4,7 @@
     "lib": ["ES2022", "DOM", "DOM.Iterable"], "jsx": "react-jsx", "strict": true,
     "skipLibCheck": true, "noEmit": true, "isolatedModules": true, "verbatimModuleSyntax": true,
     "types": ["vite/client", "node"],
-    "paths": { "convex/server": ["./node_modules/convex/dist/esm-types/server/index.d.ts"], "convex/values": ["./node_modules/convex/dist/esm-types/values/index.d.ts"], "react": ["./node_modules/@types/react"], "react/*": ["./node_modules/@types/react/*"] }
+    "paths": { "@/lib/feedback-store": ["./src/snippets/feedback-store.ts"], "convex/server": ["./node_modules/convex/dist/esm-types/server/index.d.ts"], "convex/values": ["./node_modules/convex/dist/esm-types/values/index.d.ts"], "react": ["./node_modules/@types/react"], "react/*": ["./node_modules/@types/react/*"] }
   },
   "include": ["src", "vite.config.ts"]
 }

@@ -17,7 +17,7 @@ const fr = {
     you: "Toi",
     client: "Client",
     heroNote: "J’adore ce mot. On peut le mettre encore plus en avant ?",
-    heroReply: "C’est fait, dis-moi si ça te va.",
+    heroReply: "C’est fait, il est plus grand. Dis-moi si ça te va.",
     resolvedNote: "Il manque la commande pour installer.",
   },
   play: {
@@ -43,7 +43,8 @@ const fr = {
   agent: {
     title: "Ton agent reçoit l’élément exact à corriger",
     text: "Un message du genre « le bouton en bas est bizarre » oblige à deviner. Ici, chaque note enregistre la page, le sélecteur CSS de l’élément, la taille de l’écran et le dessin.",
-    text2: "Copie la note et colle-la dans Claude Code ou Codex : il sait où chercher.",
+    text2: "Depuis son terminal, il lit les notes ouvertes, répond dans la discussion et marque la note comme résolue. Ton client voit la réponse sans quitter la page.",
+    setup: "Brancher ton agent",
     copy: "Copier la note",
     caption: "La dernière note ouverte sur cette page, en direct",
     empty: "Aucune note ouverte. Pose-en une et elle s’affiche ici.",
@@ -81,6 +82,10 @@ const fr = {
         "Branche ton backend",
         "Pour que ton équipe voie les mêmes notes, remplace l’adaptateur de test. Celui pour Convex est fourni. Pour le reste, écris six fonctions.",
       ],
+      agent: [
+        "Laisse ton agent répondre",
+        "Une route protégée par un jeton secret lui ouvre les notes. Il peut les lire, répondre et les résoudre, jamais les supprimer.",
+      ],
       who: [
         "Choisis qui voit la barre",
         "La barre s’affiche pour toute personne qui charge le composant. Entoure-le de ta propre condition : un admin, un client avec un lien, ou ton environnement local.",
@@ -89,6 +94,11 @@ const fr = {
     tabs: { label: "Backend", convex: "Convex", api: "Ton API" },
     convexNote: "Avec Convex, une nouvelle note apparaît chez tout le monde sans recharger. Remplace you@example.com par ton email pour être admin.",
     apiNote: "Ton API doit vérifier qui appelle à chaque écriture, et ne renvoyer que les notes que cette personne a le droit de voir.",
+    agentConvexNote: "L’adresse de ton déploiement est dans le tableau de bord Convex. Elle finit par .convex.site.",
+    agentApiNote: "En production, ajoute le même jeton aux variables de ton hébergeur et mets l’adresse de ton site.",
+    agentUse: "Donne ensuite cette consigne à ton agent, ou garde-la dans ton AGENTS.md :",
+    agentRule:
+      "Read the page feedback with `npx @melvynx/ai-feedback list`. Fix each note, check it, then run the same command with `resolve <id> 'what you changed'`. If a note is unclear, ask with `reply <id> 'your question'`.",
     copy: "Copier le code",
   },
   docs: {
@@ -96,6 +106,7 @@ const fr = {
     props: "Props de FeedbackToolbar",
     adapter: "Méthodes de l’adaptateur",
     convex: "Options de feedbackFunctions (Convex)",
+    commands: "Commandes pour ton agent",
     head: { name: "Nom", def: "Par défaut", role: "Rôle", required: "requis", none: "aucun", builtin: "intégré" },
     propRows: [
       ["adapter", "!", "Où les notes sont lues et écrites."],
@@ -122,6 +133,12 @@ const fr = {
       ["getViewer", "!", "Qui appelle, et si cette personne est admin."],
       ["table", "\"aiFeedback\"", "Le nom de la table si tu l’as changé."],
       ["maxPerHour", "120", "Limite de notes par personne et par heure."],
+    ],
+    commandRows: [
+      ["list", "Les notes ouvertes, en JSON. --path /pricing garde une seule page, --all ajoute les notes résolues."],
+      ["reply <id> 'message'", "Répond dans la discussion de la note. --as \"Codex\" choisit le nom affiché."],
+      ["resolve <id> 'message'", "Répond, puis marque la note comme résolue. Le message est optionnel."],
+      ["reopen <id>", "Rouvre la note."],
     ],
   },
   faq: {
@@ -158,7 +175,7 @@ const en: Copy = {
     you: "You",
     client: "Client",
     heroNote: "I love this word. Can we make it stand out even more?",
-    heroReply: "Done, let me know if it works for you.",
+    heroReply: "Done, it is bigger now. Let me know if it works for you.",
     resolvedNote: "The install command is missing.",
   },
   play: {
@@ -184,7 +201,8 @@ const en: Copy = {
   agent: {
     title: "Your agent gets the exact element to fix",
     text: "A message like “the button at the bottom looks off” leaves everyone guessing. Here, each note records the page, the element’s CSS selector, the screen size and the drawing.",
-    text2: "Copy the note and paste it into Claude Code or Codex: it knows where to look.",
+    text2: "From its terminal, it reads the open notes, answers in the thread and marks the note resolved. Your client sees the answer without leaving the page.",
+    setup: "Connect your agent",
     copy: "Copy the note",
     caption: "The latest open note on this page, live",
     empty: "No open notes. Add one and it shows up here.",
@@ -222,6 +240,10 @@ const en: Copy = {
         "Plug in your backend",
         "To share notes with your team, replace the test adapter. The Convex one is included. For anything else, write six functions.",
       ],
+      agent: [
+        "Let your agent answer",
+        "A route protected by a secret token opens the notes to it. It can read, answer and resolve them, never delete them.",
+      ],
       who: [
         "Choose who sees it",
         "The toolbar shows for anyone who loads the component. Wrap it in your own condition: an admin, a client with a link, or your local environment.",
@@ -230,6 +252,11 @@ const en: Copy = {
     tabs: { label: "Backend", convex: "Convex", api: "Your API" },
     convexNote: "With Convex, a new note shows up for everyone without a reload. Replace you@example.com with your email to be the admin.",
     apiNote: "Your API must check who is calling on every write, and return only the notes that person may see.",
+    agentConvexNote: "Your deployment address is in the Convex dashboard. It ends with .convex.site.",
+    agentApiNote: "In production, add the same token to your host’s variables and use your site’s address.",
+    agentUse: "Then give this instruction to your agent, or keep it in your AGENTS.md:",
+    agentRule:
+      "Read the page feedback with `npx @melvynx/ai-feedback list`. Fix each note, check it, then run the same command with `resolve <id> 'what you changed'`. If a note is unclear, ask with `reply <id> 'your question'`.",
     copy: "Copy the code",
   },
   docs: {
@@ -237,6 +264,7 @@ const en: Copy = {
     props: "FeedbackToolbar props",
     adapter: "Adapter methods",
     convex: "feedbackFunctions options (Convex)",
+    commands: "Commands for your agent",
     head: { name: "Name", def: "Default", role: "What it does", required: "required", none: "none", builtin: "built in" },
     propRows: [
       ["adapter", "!", "Where notes are read and written."],
@@ -263,6 +291,12 @@ const en: Copy = {
       ["getViewer", "!", "Who is calling, and whether they are an admin."],
       ["table", "\"aiFeedback\"", "The table name, if you changed it."],
       ["maxPerHour", "120", "Limit of notes per person per hour."],
+    ],
+    commandRows: [
+      ["list", "The open notes, as JSON. --path /pricing keeps one page, --all adds the resolved notes."],
+      ["reply <id> 'message'", "Answers in the note’s thread. --as \"Codex\" sets the name shown."],
+      ["resolve <id> 'message'", "Answers, then marks the note resolved. The message is optional."],
+      ["reopen <id>", "Opens the note again."],
     ],
   },
   faq: {
