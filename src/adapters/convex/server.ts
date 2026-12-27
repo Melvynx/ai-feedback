@@ -1,0 +1,351 @@
+import {
+  defineTable,
+  type GenericDataModel,
+  type GenericMutationCtx,
+  type GenericQueryCtx,
+  mutationGeneric,
+  queryGeneric,
+} from "convex/server";
+import { type GenericId, v } from "convex/values";
+import type {
+  FeedbackAuthor,
+  FeedbackRecord,
+  FeedbackReply,
+  FeedbackViewer,
+} from "../../types";
+
+/** Default table name. Pass `table` to `feedbackFunctions` if you register it under another one. */
+export const FEEDBACK_TABLE = "aiFeedback";
+
+const MAX_STROKES = 40;
+const MAX_POINTS_PER_STROKE = 1500;
+const MAX_TEXT = 2000;
+
+const anchorValidator = v.object({
+  selector: v.union(v.string(), v.null()),
+  ratioX: v.number(),
+  ratioY: v.number(),
+  x: v.number(),
+  y: v.number(),
+});
+
+const authorValidator = v.object({
+  id: v.string(),
+  name: v.string(),
+  email: v.string(),
+  image: v.union(v.string(), v.null()),
+});
+
+/** Strokes are stored as `[x, y]` pairs: Convex has no tuple type, so each point is a 2-number array. */
+const strokesValidator = v.array(v.array(v.array(v.number())));
+
+/**
+ * The feedback table. Add it to your `convex/schema.ts`:
+ *
+ * ```ts
+ * import { feedbackTable } from "@melvynx/ai-feedback/convex/server";
+ * export default defineSchema({ aiFeedback: feedbackTable, ...yourTables });
+ * ```
+ */
+export const feedbackTable = defineTable({
+  path: v.string(),
+  text: v.string(),
+  anchor: anchorValidator,
+  strokes: strokesValidator,
+  viewportWidth: v.number(),
+  viewportHeight: v.number(),
+  status: v.union(v.literal("open"), v.literal("resolved")),
+  authorId: v.string(),
+  author: authorValidator,
+  replies: v.array(
+    v.object({
+      id: v.string(),
+      text: v.string(),
+      author: authorValidator,
+      isAdmin: v.boolean(),
+      createdAt: v.number(),
+    }),
+  ),
+  resolvedAt: v.union(v.number(), v.null()),
+})
+  .index("by_path", ["path"])
+  .index("by_author", ["authorId"]);
+
+/** The signed-in person, as your app knows them. */
+export type FeedbackServerViewer = FeedbackAuthor & { isAdmin: boolean };
+
+type Ctx = GenericQueryCtx<GenericDataModel> | GenericMutationCtx<GenericDataModel>;
+
+export type FeedbackFunctionsOptions = {
+  /**
+   * Who is calling, or null when signed out. Read `ctx.auth.getUserIdentity()`
+   * or your users table and decide who is an admin. Admins see and resolve
+   * everyone's feedback; others see only their own.
+   */
+  getViewer: (ctx: Ctx) => Promise<FeedbackServerViewer | null>;
+  /** Table name, if not `aiFeedback`. */
+  table?: string;
+  /** New feedback and replies one person may send per hour. Default 120. */
+  maxPerHour?: number;
+};
+
+type FeedbackDoc = {
+  _id: GenericId<string>;
+  _creationTime: number;
+  path: string;
+  text: string;
+  anchor: FeedbackRecord["anchor"];
+  strokes: number[][][];
+  viewportWidth: number;
+  viewportHeight: number;
+  status: "open" | "resolved";
+  authorId: string;
+  author: FeedbackAuthor;
+  replies: (Omit<FeedbackReply, "createdAt"> & { createdAt: number })[];
+  resolvedAt: number | null;
+};
+
+const iso = (time: number) => new Date(time).toISOString();
+
+function toRecord(doc: FeedbackDoc): FeedbackRecord {
+  return {
+    id: doc._id,
+    path: doc.path,
+    text: doc.text,
+    anchor: doc.anchor,
+    strokes: doc.strokes.map((stroke) =>
+      stroke.map(([x, y]) => [x, y] as [number, number]),
+    ),
+    viewportWidth: doc.viewportWidth,
+    viewportHeight: doc.viewportHeight,
+    status: doc.status,
+    author: doc.author,
+    replies: doc.replies.map((reply) => ({
+      ...reply,
+      createdAt: iso(reply.createdAt),
+    })),
+    createdAt: iso(doc._creationTime),
+    resolvedAt: doc.resolvedAt === null ? null : iso(doc.resolvedAt),
+  };
+}
+
+export function normalizeFeedbackPath(path: string) {
+  return path.replace(/\/+$/, "") || "/";
+}
+
+function randomId() {
+  return Math.random().toString(36).slice(2, 14);
+}
+
+/**
+ * Every function the toolbar needs. Export them from one file in your
+ * `convex/` folder, e.g. `convex/aiFeedback.ts`:
+ *
+ * ```ts
+ * export const { viewer, list, create, reply, setStatus, remove } =
+ *   feedbackFunctions({ getViewer: async (ctx) => ... });
+ * ```
+ */
+export function feedbackFunctions(options: FeedbackFunctionsOptions) {
+  const table = options.table ?? FEEDBACK_TABLE;
+  const maxPerHour = options.maxPerHour ?? 120;
+
+  const requireViewer = async (ctx: Ctx) => {
+    const viewer = await options.getViewer(ctx);
+    if (!viewer) throw new Error("Sign in to send feedback.");
+    return viewer;
+  };
+
+  const getDoc = async (ctx: Ctx, id: string) => {
+    const normalized = ctx.db.normalizeId(table, id);
+    const doc = normalized
+      ? ((await ctx.db.get(normalized)) as FeedbackDoc | null)
+      : null;
+    if (!doc) throw new Error("Feedback not found.");
+    return doc;
+  };
+
+  /** Counts this person's feedback and replies of the last hour. */
+  const assertRateLimit = async (
+    ctx: GenericMutationCtx<GenericDataModel>,
+    authorId: string,
+  ) => {
+    const since = Date.now() - 60 * 60 * 1000;
+    const docs = (await ctx.db
+      .query(table)
+      .withIndex("by_author", (q) => q.eq("authorId", authorId))
+      .order("desc")
+      .take(maxPerHour + 1)) as FeedbackDoc[];
+    const recent = docs.filter((doc) => doc._creationTime > since).length;
+    if (recent >= maxPerHour) {
+      throw new Error("Too much feedback in one hour, try again later.");
+    }
+  };
+
+  const toAuthor = (viewer: FeedbackServerViewer): FeedbackAuthor => ({
+    id: viewer.id,
+    name: viewer.name,
+    email: viewer.email,
+    image: viewer.image,
+  });
+
+  const viewer = queryGeneric({
+    args: {},
+    handler: async (ctx): Promise<FeedbackViewer | null> => {
+      const current = await options.getViewer(ctx);
+      if (!current) return null;
+      return {
+        id: current.id,
+        name: current.name,
+        image: current.image,
+        isAdmin: current.isAdmin,
+      };
+    },
+  });
+
+  const list = queryGeneric({
+    args: { path: v.string() },
+    handler: async (ctx, args): Promise<FeedbackRecord[]> => {
+      const current = await options.getViewer(ctx);
+      if (!current) return [];
+      const docs = (await ctx.db
+        .query(table)
+        .withIndex("by_path", (q) =>
+          q.eq("path", normalizeFeedbackPath(args.path)),
+        )
+        .collect()) as FeedbackDoc[];
+      return docs
+        .filter((doc) => current.isAdmin || doc.authorId === current.id)
+        .map(toRecord);
+    },
+  });
+
+  /** Every feedback on every page, newest first. Admins only: for your own dashboard. */
+  const listAll = queryGeneric({
+    args: {},
+    handler: async (ctx): Promise<FeedbackRecord[]> => {
+      const current = await requireViewer(ctx);
+      if (!current.isAdmin) throw new Error("Admins only.");
+      const docs = (await ctx.db
+        .query(table)
+        .order("desc")
+        .collect()) as FeedbackDoc[];
+      return docs.map(toRecord);
+    },
+  });
+
+  const create = mutationGeneric({
+    args: {
+      path: v.string(),
+      text: v.string(),
+      anchor: anchorValidator,
+      strokes: strokesValidator,
+      viewportWidth: v.number(),
+      viewportHeight: v.number(),
+    },
+    handler: async (ctx, args): Promise<FeedbackRecord> => {
+      const current = await requireViewer(ctx);
+      const text = args.text.trim().slice(0, MAX_TEXT);
+      if (!text && args.strokes.length === 0) {
+        throw new Error("Write a comment or draw something.");
+      }
+      if (
+        args.strokes.length > MAX_STROKES ||
+        args.strokes.some(
+          (stroke) =>
+            stroke.length === 0 ||
+            stroke.length > MAX_POINTS_PER_STROKE ||
+            stroke.some((point) => point.length !== 2),
+        )
+      ) {
+        throw new Error("This drawing is too large.");
+      }
+      await assertRateLimit(ctx, current.id);
+
+      const round = Math.round;
+      const id = await ctx.db.insert(table, {
+        path: normalizeFeedbackPath(args.path).slice(0, 500),
+        text,
+        anchor: {
+          ...args.anchor,
+          selector: args.anchor.selector?.slice(0, 1000) ?? null,
+          x: round(args.anchor.x),
+          y: round(args.anchor.y),
+        },
+        strokes: args.strokes.map((stroke) =>
+          stroke.map(([x, y]) => [round(x), round(y)]),
+        ),
+        viewportWidth: round(args.viewportWidth),
+        viewportHeight: round(args.viewportHeight),
+        status: "open",
+        authorId: current.id,
+        author: toAuthor(current),
+        replies: [],
+        resolvedAt: null,
+      });
+      const doc = (await ctx.db.get(id)) as FeedbackDoc;
+      return toRecord(doc);
+    },
+  });
+
+  /** The author and admins can reply, so the thread goes both ways. */
+  const reply = mutationGeneric({
+    args: { id: v.string(), text: v.string() },
+    handler: async (ctx, args) => {
+      const current = await requireViewer(ctx);
+      const doc = await getDoc(ctx, args.id);
+      if (doc.authorId !== current.id && !current.isAdmin) {
+        throw new Error("Forbidden.");
+      }
+      const text = args.text.trim().slice(0, MAX_TEXT);
+      if (!text) throw new Error("Write a reply first.");
+      await assertRateLimit(ctx, current.id);
+      await ctx.db.patch(doc._id, {
+        replies: [
+          ...doc.replies,
+          {
+            id: randomId(),
+            text,
+            author: toAuthor(current),
+            isAdmin: current.isAdmin,
+            createdAt: Date.now(),
+          },
+        ],
+      });
+      return null;
+    },
+  });
+
+  const setStatus = mutationGeneric({
+    args: {
+      id: v.string(),
+      status: v.union(v.literal("open"), v.literal("resolved")),
+    },
+    handler: async (ctx, args) => {
+      const current = await requireViewer(ctx);
+      if (!current.isAdmin) throw new Error("Admins only.");
+      const doc = await getDoc(ctx, args.id);
+      await ctx.db.patch(doc._id, {
+        status: args.status,
+        resolvedAt: args.status === "resolved" ? Date.now() : null,
+      });
+      return null;
+    },
+  });
+
+  /** Authors delete their own feedback, admins delete any. */
+  const remove = mutationGeneric({
+    args: { id: v.string() },
+    handler: async (ctx, args) => {
+      const current = await requireViewer(ctx);
+      const doc = await getDoc(ctx, args.id);
+      if (doc.authorId !== current.id && !current.isAdmin) {
+        throw new Error("Forbidden.");
+      }
+      await ctx.db.delete(doc._id);
+      return null;
+    },
+  });
+
+  return { viewer, list, listAll, create, reply, setStatus, remove };
+}

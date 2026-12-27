@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AI Feedback playground</title>
+    <style>
+      body { margin: 0; font-family: system-ui, sans-serif; background: #fafafa; color: #111; }
+      main { max-width: 720px; margin: 0 auto; padding: 64px 24px 160px; }
+      h1 { font-size: 40px; letter-spacing: -0.02em; margin: 0 0 12px; }
+      p { line-height: 1.6; color: #444; }
+      .card { background: white; border: 1px solid #eee; border-radius: 12px; padding: 24px; margin-top: 24px; }
+      button.cta { background: #111; color: white; border: 0; border-radius: 8px; padding: 10px 16px; font-size: 15px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1 id="title">Ship feedback right on the page</h1>
+      <p>This page runs the toolbar with an in-memory adapter. Comment, draw, drag the toolbar to any edge, close it and refresh.</p>
+      <div class="card"><h2>Pricing</h2><p>One plan, everything included.</p><button class="cta">Get started</button></div>
+      <div class="card" style="position:relative">
+        <h2 id="overlay-title">Card with a link layer on top</h2>
+        <p id="overlay-text">The whole card is a link: an empty absolute layer covers it, like most card grids.</p>
+        <a href="#" aria-label="Open" style="position:absolute;inset:0"></a>
+      </div>
+      <div class="card"><div style="pointer-events:none"><h2 id="pe-title">Pointer-events none</h2><p id="pe-text">This text sits in a container the browser hit test skips.</p></div></div>
+      <div class="card"><h2>FAQ</h2><p>Can I self-host? Yes. Bring your own adapter.</p></div>
+    </main>
+    <div id="root"></div>
+    <script type="module" src="./main.tsx"></script>
+  </body>
+</html>

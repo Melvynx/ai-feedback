@@ -1,0 +1,36 @@
+{
+  "name": "ai-feedback-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5392 --strictPort",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit && vite build && vite build --ssr src/entry-server.tsx --outDir .ssr && node scripts/prerender.mjs",
+    "preview": "vite preview --outDir .cloudflare/output/v0/workers/default/assets --port 5393 --strictPort"
+  },
+  "dependencies": {
+    "@fontsource-variable/funnel-display": "^6.0.0",
+    "@fontsource-variable/funnel-sans": "^6.0.0",
+    "@fontsource-variable/jetbrains-mono": "^6.0.0",
+    "@melvynx/ai-feedback": "link:..",
+    "@phosphor-icons/react": "^2.1.10",
+    "convex": "^1.52.0",
+    "motion": "^15.0.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "1.64.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "cf": "1.0.0-beta.18",
+    "shiki": "^4.8.2",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.6"
+  },
+  "packageManager": "pnpm@12.26.0"
+}

@@ -1,0 +1,78 @@
+{
+  "name": "@melvynx/ai-feedback",
+  "version": "0.1.1",
+  "description": "A drop-in feedback toolbar for any React app: comment, draw and discuss right on the page. Storage goes through adapters (Convex included).",
+  "license": "MIT",
+  "homepage": "https://ai-feedback.melvynx.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Melvynx/ai-feedback.git"
+  },
+  "bugs": "https://github.com/Melvynx/ai-feedback/issues",
+  "type": "module",
+  "sideEffects": [
+    "*.css"
+  ],
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./convex": {
+      "types": "./dist/convex/client.d.ts",
+      "import": "./dist/convex/client.js"
+    },
+    "./convex/server": {
+      "types": "./dist/convex/server.d.ts",
+      "import": "./dist/convex/server.js"
+    },
+    "./styles.css": "./dist/styles.css"
+  },
+  "scripts": {
+    "build": "tsup && node scripts/use-client.mjs && node scripts/build-css.mjs",
+    "dev": "tsup --watch",
+    "typecheck": "tsc --noEmit",
+    "playground": "pnpm build && vite --config playground/vite.config.ts"
+  },
+  "peerDependencies": {
+    "convex": ">=1.17.0",
+    "motion": ">=11.0.0",
+    "react": ">=18.2.0",
+    "react-dom": ">=18.2.0"
+  },
+  "peerDependenciesMeta": {
+    "convex": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.1.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "convex": "^1.30.0",
+    "motion": "^12.36.0",
+    "postcss": "^8.5.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "tailwindcss": "^4.1.0",
+    "tsup": "^8.5.0",
+    "typescript": "^5.9.0",
+    "vite": "^8.4.1"
+  },
+  "keywords": [
+    "feedback",
+    "review",
+    "comments",
+    "annotations",
+    "toolbar",
+    "react",
+    "convex"
+  ]
+}

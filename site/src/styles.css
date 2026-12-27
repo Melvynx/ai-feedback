@@ -1,0 +1,31 @@
+@import "tailwindcss";
+@import "@fontsource-variable/funnel-display";
+@import "@fontsource-variable/funnel-sans";
+@import "@fontsource-variable/jetbrains-mono";
+
+@theme {
+  --font-sans: "Funnel Sans Variable", system-ui, sans-serif;
+  --font-display: "Funnel Display Variable", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+  --color-paper: #f8f7fb;
+  --color-ink: #1a1523;
+  --color-soft: #5d5668;
+  --color-line: #e2deea;
+  --color-pin: #7f22fe;
+  --color-code: #18181b;
+}
+
+@layer base {
+  html { scroll-behavior: smooth; scroll-padding-top: 2rem; -webkit-font-smoothing: antialiased; }
+  body { background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); }
+  h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; }
+  p, li, dd { text-wrap: pretty; }
+  button, summary { cursor: pointer; }
+  code, pre { font-variant-ligatures: none; }
+  :focus-visible { outline: 3px solid var(--color-pin); outline-offset: 3px; }
+  ::selection { background: #ddd0ff; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+}
+
+.shiki { background: transparent !important; }
+.shiki:focus-visible { outline-color: #c4b4ff; outline-offset: -3px; }

@@ -1,0 +1,68 @@
+/* Compiled into dist/styles.css by scripts/build-css.mjs, then scoped under [data-ai-feedback]. */
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+@source "../src";
+
+@layer base {
+  :root {
+    box-sizing: border-box;
+  }
+  * ,
+  ::before,
+  ::after {
+    box-sizing: border-box;
+    border: 0 solid;
+    margin: 0;
+    padding: 0;
+  }
+  button,
+  textarea {
+    font: inherit;
+    color: inherit;
+    background: transparent;
+    letter-spacing: inherit;
+    text-align: inherit;
+    appearance: none;
+    -webkit-appearance: none;
+    cursor: pointer;
+  }
+  textarea {
+    cursor: text;
+  }
+  /* Host pages often style these tags globally: take the toolbar's own text styles instead. */
+  p,
+  span,
+  a,
+  label,
+  kbd,
+  header,
+  aside,
+  section,
+  form,
+  h1,
+  h2,
+  h3 {
+    color: inherit;
+    font-size: inherit;
+    font-weight: inherit;
+    line-height: inherit;
+    letter-spacing: inherit;
+    text-transform: none;
+    text-decoration: none;
+    background: none;
+  }
+  button:disabled {
+    cursor: default;
+  }
+  svg,
+  img {
+    display: block;
+    flex-shrink: 0;
+  }
+  img {
+    max-width: none;
+  }
+  kbd {
+    font: inherit;
+  }
+}
