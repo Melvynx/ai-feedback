@@ -367,10 +367,10 @@ function Toolbar(props: FeedbackToolbarProps) {
     drawAnchor.current = null;
   }, [path]);
 
-  const focusReview = (review: FeedbackRecord) => {
+  const focusReview = (review: FeedbackRecord, mayScroll = true) => {
     const position = resolveAnchor(review.anchor);
     // Already on screen: open it where it is.
-    if (!isInView(position.y)) {
+    if (mayScroll && !isInView(position.y)) {
       window.scrollTo({
         top: scrollTopFor(position.y),
         behavior: reduceMotion ? "auto" : "smooth",
@@ -388,7 +388,13 @@ function Toolbar(props: FeedbackToolbarProps) {
     focusHandled.current = true;
     const review =
       props.focusId && reviews.find((item) => item.id === props.focusId);
-    if (review) window.setTimeout(() => focusReview(review), 300);
+    if (!review) return;
+    // A visitor who already started scrolling keeps control of the page.
+    const { scrollY } = window;
+    window.setTimeout(
+      () => focusReview(review, Math.abs(window.scrollY - scrollY) < 4),
+      300,
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reviews, props.focusId]);
 
