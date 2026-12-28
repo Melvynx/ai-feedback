@@ -204,6 +204,8 @@ export function useTip() {
 
 export function ToolbarButton(props: {
   label: string;
+  /** Its shortcut, shown after the name on hover. */
+  keys?: string | null;
   icon: ReactNode;
   onClick: () => void;
   active?: boolean;
@@ -219,7 +221,11 @@ export function ToolbarButton(props: {
     <button
       type="button"
       onClick={props.onClick}
-      {...(props.iconOnly ? tipProps(props.label) : { title: props.label })}
+      {...(props.iconOnly
+        ? tipProps(props.label, props.keys)
+        : {
+            title: props.keys ? `${props.label} (${props.keys})` : props.label,
+          })}
       aria-label={props.ariaLabel ?? props.label}
       aria-pressed={props.ariaPressed}
       aria-expanded={props.ariaExpanded}

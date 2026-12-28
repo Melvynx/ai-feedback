@@ -119,6 +119,7 @@ const fr = {
       ["labels", "false", "Affiche le nom de chaque outil à côté de son icône. Sinon, le nom apparaît au survol."],
       ["storageKey", "\"ai-feedback\"", "Préfixe des clés localStorage (position et état réduit)."],
       ["hotkey", "\"alt+shift+f\"", "Raccourci qui masque et affiche la barre. false le désactive."],
+      ["commentHotkey", "\"c\"", "Raccourci qui lance et arrête le mode commentaire. Il ne fait rien quand tu écris dans un champ. false le désactive."],
       ["pollInterval", "30000", "Délai en ms entre deux lectures quand l’adaptateur n’a pas subscribe."],
     ],
     adapterRows: [
@@ -278,6 +279,7 @@ const en: Copy = {
       ["labels", "false", "Shows the name of each tool next to its icon. Otherwise the name appears on hover."],
       ["storageKey", "\"ai-feedback\"", "Prefix of the localStorage keys (position and hidden state)."],
       ["hotkey", "\"alt+shift+f\"", "Shortcut that hides and shows the toolbar. false turns it off."],
+      ["commentHotkey", "\"c\"", "Shortcut that starts and stops comment mode. It does nothing while you type in a field. false turns it off."],
       ["pollInterval", "30000", "Time in ms between two reads when the adapter has no subscribe."],
     ],
     adapterRows: [

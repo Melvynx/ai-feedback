@@ -7,6 +7,7 @@ A feedback toolbar you drop into any React app. Reviewers click **Comment** or *
 ![Toolbar docked at the bottom](docs/toolbar-bottom.png)
 
 - **Comment and draw** on any element. Pins follow their element through layout changes.
+- **One comment after another**: Comment stays on after you send, so click the next spot right away. `C` turns it on and off. `Esc` closes the comment, then leaves the mode.
 - **Threads**: the author and admins reply under each note; admins resolve and reopen.
 - **Your coding agent answers too**: it reads the open notes from its terminal, replies in the thread and resolves them. See [Let your agent answer](#let-your-agent-answer).
 - **Move it anywhere**: drag the handle and the toolbar snaps to the top, bottom, left or right edge. Click the handle to jump to the next edge, or use the arrow keys. The position is remembered.
@@ -107,6 +108,7 @@ With Convex the list is live: a new note or reply shows up for everyone at once.
 | `labels` | `false` | Shows the name of each tool next to its icon. Otherwise the name appears on hover. |
 | `storageKey` | `"ai-feedback"` | Prefix of the localStorage keys for position and hidden state. |
 | `hotkey` | `"alt+shift+f"` | Shortcut that hides and shows the toolbar. `false` turns it off. |
+| `commentHotkey` | `"c"` | Shortcut that starts and stops Comment. It does nothing while you type in a field, when the toolbar is hidden or when nobody is signed in. `false` turns it off. |
 | `pollInterval` | `30000` | How often to refresh when the adapter has no `subscribe`. |
 
 Render the toolbar only for the people who should see it (admins, reviewers with a link, local dev): it does not decide that for you.

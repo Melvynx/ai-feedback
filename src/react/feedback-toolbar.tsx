@@ -115,11 +115,14 @@ export type FeedbackToolbarProps = {
   storageKey?: string;
   /** Shortcut that hides and shows the toolbar, or `false` for none. */
   hotkey?: string | false;
+  /** Shortcut that starts and stops comment mode, or `false` for none. Ignored while typing in a field. */
+  commentHotkey?: string | false;
   /** How often to refresh the list when the adapter has no `subscribe`. */
   pollInterval?: number;
 };
 
 const DEFAULT_HOTKEY = "alt+shift+f";
+const DEFAULT_COMMENT_HOTKEY = "c";
 const MINI_SIZE = 40;
 /** Space a tip may need on each side of its icon. */
 const TIP_ROOM = 96;
@@ -155,16 +158,32 @@ function hotkeyLabel(hotkey: string, isMac: boolean) {
 
 function matchesHotkey(event: KeyboardEvent, hotkey: string) {
   const parsed = parseHotkey(hotkey);
-  // `code` keeps working when Option changes the typed character on macOS.
-  const pressed = event.code.startsWith("Key")
-    ? event.code.slice(3).toLowerCase()
-    : event.key.toLowerCase();
+  const typed = event.key.toLowerCase();
+  // The typed letter is right on every keyboard layout. `code` takes over when
+  // Option changes the typed character on macOS.
+  const pressed =
+    event.code.startsWith("Key") && !/^[a-z]$/.test(typed)
+      ? event.code.slice(3).toLowerCase()
+      : typed;
   return (
     pressed === parsed.key &&
     event.altKey === parsed.alt &&
     event.shiftKey === parsed.shift &&
     event.ctrlKey === parsed.ctrl &&
     event.metaKey === parsed.meta
+  );
+}
+
+/** Whether the key goes to a field, a menu or anything else that takes text. */
+function isTyping(event: KeyboardEvent) {
+  // The first of the path, because a shadow root hides its field from `target`.
+  const target = event.composedPath()[0];
+  return (
+    target instanceof HTMLElement &&
+    (target.isContentEditable ||
+      target.closest(
+        "input, textarea, select, [role=textbox], [role=combobox], [role=listbox], [role=menu]",
+      ) !== null)
   );
 }
 
@@ -210,6 +229,7 @@ function Toolbar(props: FeedbackToolbarProps) {
     adapter,
     storageKey = "ai-feedback",
     hotkey = DEFAULT_HOTKEY,
+    commentHotkey = DEFAULT_COMMENT_HOTKEY,
     pollInterval = 30_000,
     signInLabel = "Sign in to comment",
     labels = false,
@@ -306,18 +326,26 @@ function Toolbar(props: FeedbackToolbarProps) {
     redraw();
   };
 
-  const stopEverything = () => {
-    setMode("idle");
+  const draftId = useRef(0);
+  /** Drops the comment or drawing in progress. The mode stays on for the next one. */
+  const clearDraft = () => {
+    draftId.current += 1;
     setDraft(null);
     setText("");
     setHoverRect(null);
     resetDrawing();
   };
 
+  const stopEverything = () => {
+    setMode("idle");
+    clearDraft();
+  };
+
   const createAction = useAction(
     async (input: Draft) => {
       // Counted before sending: a live list can already hold the new note after it.
       const number = reviews.length + 1;
+      const id = draftId.current;
       await adapter.create({
         path,
         text: text.trim(),
@@ -326,12 +354,15 @@ function Toolbar(props: FeedbackToolbarProps) {
         viewportWidth: window.innerWidth,
         viewportHeight: window.innerHeight,
       });
-      return number;
+      return { number, id };
     },
     {
-      onSuccess: (number) => {
-        stopEverything();
-        setOpenId(null);
+      onSuccess: ({ number, id }) => {
+        // Closed while sending: the comment being written now is another one.
+        if (id === draftId.current) {
+          clearDraft();
+          setOpenId(null);
+        }
         void refetch();
         notify.success(`Feedback #${number} sent`);
       },
@@ -368,13 +399,9 @@ function Toolbar(props: FeedbackToolbarProps) {
 
   // A new page starts clean.
   useEffect(() => {
-    setMode("idle");
-    setDraft(null);
-    setText("");
+    stopEverything();
     setOpenId(null);
-    setHoverRect(null);
-    liveStrokes.current = [];
-    drawAnchor.current = null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [path]);
 
   const focusReview = (review: FeedbackRecord, mayScroll = true) => {
@@ -431,16 +458,27 @@ function Toolbar(props: FeedbackToolbarProps) {
         collapse(!prefs.collapsed);
         return;
       }
+      const writing = Boolean(draft) || liveStrokes.current.length > 0;
+      if (commentHotkey && matchesHotkey(event, commentHotkey)) {
+        // A comment in progress stays: one stray key must not erase it.
+        if (!viewer || prefs.collapsed || writing) return;
+        if (event.repeat || event.defaultPrevented || isTyping(event)) return;
+        event.preventDefault();
+        startMode("comment");
+        return;
+      }
       if (event.key !== "Escape") return;
       tip.hide();
-      if (draft || mode !== "idle") stopEverything();
+      // What is on top closes first, the mode last.
+      if (writing) clearDraft();
       else if (openId) setOpenId(null);
       else if (panelOpen) setPanelOpen(false);
+      else if (mode !== "idle") stopEverything();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draft, mode, openId, panelOpen, prefs.collapsed, hotkey]);
+  }, [draft, mode, openId, panelOpen, prefs.collapsed, hotkey, commentHotkey, viewer]);
 
   // Page coordinates -> coordinates inside the absolutely positioned layer.
   const layerRect = layerRef.current?.getBoundingClientRect();
@@ -454,10 +492,10 @@ function Toolbar(props: FeedbackToolbarProps) {
 
   const startMode = (next: Mode) => {
     if (!viewer) return;
-    stopEverything();
+    clearDraft();
     setOpenId(null);
     setPanelOpen(false);
-    setMode((current) => (current === next ? "idle" : next));
+    setMode(mode === next ? "idle" : next);
   };
 
   /** The drawing in progress, ready to send with its comment. */
@@ -546,6 +584,9 @@ function Toolbar(props: FeedbackToolbarProps) {
   );
   const isMac = /Mac|iPhone|iPad/.test(navigator.userAgent);
   const shortcut = hotkey ? hotkeyLabel(hotkey, isMac) : null;
+  const commentShortcut = commentHotkey
+    ? hotkeyLabel(commentHotkey, isMac)
+    : null;
   const pinPop = reduceMotion
     ? { opacity: 0 }
     : { opacity: 0, scale: 0.4, filter: "blur(2px)" };
@@ -708,7 +749,9 @@ function Toolbar(props: FeedbackToolbarProps) {
       <AnimatePresence>
         {composer ? (
           <motion.form
-            key="composer"
+            // A new box for each comment, so its field takes the focus even while
+            // the last one is still fading out.
+            key={`composer-${draftId.current}`}
             {...popIn(reduceMotion)}
             aria-label="New feedback"
             className={cn(
@@ -773,7 +816,7 @@ function Toolbar(props: FeedbackToolbarProps) {
               <div className="ml-auto flex gap-1.5">
                 <button
                   type="button"
-                  onClick={stopEverything}
+                  onClick={clearDraft}
                   className={cn(
                     "rounded-lg px-2.5 py-1.5 text-[12px] font-medium text-zinc-300 hover:bg-white/10 hover:text-white",
                     PRESS,
@@ -1426,6 +1469,7 @@ function Toolbar(props: FeedbackToolbarProps) {
     <>
       <ToolbarButton
         label="Comment"
+        keys={commentShortcut}
         icon={<CommentIcon className="size-4" />}
         iconOnly={iconOnly}
         active={mode === "comment"}

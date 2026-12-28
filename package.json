@@ -1,6 +1,6 @@
 {
   "name": "@melvynx/ai-feedback",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "A drop-in feedback toolbar for any React app: comment, draw and discuss right on the page. Storage goes through adapters (Convex included).",
   "license": "MIT",
   "homepage": "https://ai-feedback.melvynx.dev",
