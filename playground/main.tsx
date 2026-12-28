@@ -24,5 +24,10 @@ const memoryAdapter: FeedbackAdapter = {
 };
 
 createRoot(document.getElementById("root")!).render(
-  <FeedbackToolbar adapter={memoryAdapter} shareLink={(path) => `${location.origin}${path}`} />,
+  <FeedbackToolbar
+    adapter={memoryAdapter}
+    shareLink={(path) => `${location.origin}${path}`}
+    // Open /?labels to see the names next to the icons.
+    labels={location.search === "?labels"}
+  />,
 );

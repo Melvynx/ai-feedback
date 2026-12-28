@@ -37,8 +37,6 @@ import {
   CheckIcon,
   ChevronIcon,
   CommentIcon,
-  EyeIcon,
-  EyeOffIcon,
   GripIcon,
   LinkIcon,
   PencilIcon,
@@ -82,10 +80,12 @@ import {
   Strokes,
   SURFACE,
   SwapIcon,
+  tipProps,
   ToolbarButton,
   UI_STYLE,
   uiProps,
   useCardPlacement,
+  useTip,
   Z_CAPTURE,
   Z_LAYER,
   Z_TOP,
@@ -100,6 +100,8 @@ export type FeedbackToolbarProps = {
   adapter: FeedbackAdapter;
   /** Page the feedback belongs to. Pass your router's pathname; defaults to `location.pathname`. */
   path?: string;
+  /** Shows the name of each tool next to its icon. By default a tool shows only its icon, and its name on hover. */
+  labels?: boolean;
   /** Shown to signed-out visitors. Omit to show a plain "Sign in to comment" hint. */
   onSignIn?: () => void;
   signInLabel?: string;
@@ -119,6 +121,8 @@ export type FeedbackToolbarProps = {
 
 const DEFAULT_HOTKEY = "alt+shift+f";
 const MINI_SIZE = 40;
+/** Space a tip may need on each side of its icon. */
+const TIP_ROOM = 96;
 
 function parseHotkey(hotkey: string) {
   const parts = hotkey.toLowerCase().split("+");
@@ -208,6 +212,7 @@ function Toolbar(props: FeedbackToolbarProps) {
     hotkey = DEFAULT_HOTKEY,
     pollInterval = 30_000,
     signInLabel = "Sign in to comment",
+    labels = false,
   } = props;
   const path = normalizePath(props.path ?? window.location.pathname);
   const reduceMotion = useReducedMotion();
@@ -234,7 +239,6 @@ function Toolbar(props: FeedbackToolbarProps) {
   const [text, setText] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
-  const [showPins, setShowPins] = useState(true);
   /** null = automatic: folded while there is open feedback. */
   const [showResolved, setShowResolved] = useState<boolean | null>(null);
   const [hoverRect, setHoverRect] = useState<DOMRect | null>(null);
@@ -292,6 +296,8 @@ function Toolbar(props: FeedbackToolbarProps) {
   // While dragging, the toolbar already takes the shape of the edge it will snap to.
   const edge = (dock.preview ?? prefs.position).edge;
   const vertical = isVertical(edge);
+  const iconOnly = vertical || !labels;
+  const tip = useTip();
 
   const resetDrawing = () => {
     liveStrokes.current = [];
@@ -309,21 +315,25 @@ function Toolbar(props: FeedbackToolbarProps) {
   };
 
   const createAction = useAction(
-    (input: Draft) =>
-      adapter.create({
+    async (input: Draft) => {
+      // Counted before sending: a live list can already hold the new note after it.
+      const number = reviews.length + 1;
+      await adapter.create({
         path,
         text: text.trim(),
         anchor: input.anchor,
         strokes: input.strokes,
         viewportWidth: window.innerWidth,
         viewportHeight: window.innerHeight,
-      }),
+      });
+      return number;
+    },
     {
-      onSuccess: () => {
+      onSuccess: (number) => {
         stopEverything();
         setOpenId(null);
         void refetch();
-        notify.success(`Feedback #${reviews.length + 1} sent`);
+        notify.success(`Feedback #${number} sent`);
       },
       onError: (error) => notify.error(errorMessage(error, "Could not send. Check your connection and try again.")),
     },
@@ -376,7 +386,6 @@ function Toolbar(props: FeedbackToolbarProps) {
         behavior: reduceMotion ? "auto" : "smooth",
       });
     }
-    setShowPins(true);
     // The list sits on top of the page, so close it to free the card.
     setPanelOpen(false);
     setOpenId(review.id);
@@ -423,6 +432,7 @@ function Toolbar(props: FeedbackToolbarProps) {
         return;
       }
       if (event.key !== "Escape") return;
+      tip.hide();
       if (draft || mode !== "idle") stopEverything();
       else if (openId) setOpenId(null);
       else if (panelOpen) setPanelOpen(false);
@@ -593,7 +603,7 @@ function Toolbar(props: FeedbackToolbarProps) {
       }}
     >
       <AnimatePresence>
-        {showPins && !prefs.collapsed
+        {!prefs.collapsed
           ? pinnedReviews.map((review) => (
               <Strokes
                 key={`strokes-${review.id}`}
@@ -628,7 +638,7 @@ function Toolbar(props: FeedbackToolbarProps) {
       ) : null}
 
       <AnimatePresence>
-        {showPins && !prefs.collapsed
+        {!prefs.collapsed
           ? pinnedReviews.map((review, pinIndex) => {
               const index = reviews.indexOf(review);
               const position = toLocal(resolveAnchor(review.anchor));
@@ -798,7 +808,7 @@ function Toolbar(props: FeedbackToolbarProps) {
       </AnimatePresence>
 
       <AnimatePresence>
-        {openReview && showPins && !draft && !prefs.collapsed ? (
+        {openReview && !draft && !prefs.collapsed ? (
           <FeedbackCard
             key={openReview.id}
             record={openReview}
@@ -1379,7 +1389,7 @@ function Toolbar(props: FeedbackToolbarProps) {
         className={cn(
           "flex items-center justify-center rounded-full bg-violet-600 font-semibold text-white tabular-nums",
           floating
-            ? "absolute -top-2.5 -right-3 h-4 min-w-4 px-1 text-[10px] ring-2 ring-zinc-950"
+            ? "absolute -top-2 -right-2.5 h-[15px] min-w-[15px] px-1 text-[10px] leading-none"
             : "h-[18px] min-w-[18px] px-1 text-[11px]",
         )}
       >
@@ -1390,14 +1400,14 @@ function Toolbar(props: FeedbackToolbarProps) {
   const tools = viewerState.loading ? (
     <span className="flex h-9 items-center gap-2 px-3 text-[13px] text-zinc-300">
       <SpinnerIcon className="size-4 animate-spin" />
-      {vertical ? null : "Feedback"}
+      {iconOnly ? null : "Feedback"}
     </span>
   ) : !viewer ? (
     props.onSignIn ? (
       <button
         type="button"
         onClick={props.onSignIn}
-        title={signInLabel}
+        {...(vertical ? tipProps(signInLabel) : { title: signInLabel })}
         aria-label={signInLabel}
         className={cn(
           "flex h-9 items-center gap-2 rounded-full bg-white text-[13px] font-semibold text-zinc-950 hover:bg-zinc-200",
@@ -1417,7 +1427,7 @@ function Toolbar(props: FeedbackToolbarProps) {
       <ToolbarButton
         label="Comment"
         icon={<CommentIcon className="size-4" />}
-        iconOnly={vertical}
+        iconOnly={iconOnly}
         active={mode === "comment"}
         pill="ai-feedback-mode"
         ariaPressed={mode === "comment"}
@@ -1426,7 +1436,7 @@ function Toolbar(props: FeedbackToolbarProps) {
       <ToolbarButton
         label="Draw"
         icon={<PencilIcon className="size-4" />}
-        iconOnly={vertical}
+        iconOnly={iconOnly}
         active={mode === "draw"}
         pill="ai-feedback-mode"
         ariaPressed={mode === "draw"}
@@ -1436,32 +1446,17 @@ function Toolbar(props: FeedbackToolbarProps) {
         label="Feedback"
         ariaLabel={`Feedback list, ${openCount} open`}
         icon={<ThreadsIcon className="size-4" />}
-        iconOnly={vertical}
+        iconOnly={iconOnly}
         active={panelOpen}
         pill="ai-feedback-panel"
         ariaExpanded={panelOpen}
         onClick={() => setPanelOpen((open) => !open)}
-        badge={countBadge(vertical)}
-      />
-      <ToolbarButton
-        label={showPins ? "Hide feedback on the page" : "Show feedback on the page"}
-        iconOnly
-        ariaPressed={showPins}
-        onClick={() => setShowPins((show) => !show)}
-        icon={
-          <SwapIcon id={showPins ? "shown" : "hidden"}>
-            {showPins ? (
-              <EyeIcon className="size-4" />
-            ) : (
-              <EyeOffIcon className="size-4" />
-            )}
-          </SwapIcon>
-        }
+        badge={countBadge(iconOnly)}
       />
       {separator}
       <span
         className={cn("shrink-0", vertical ? "py-1.5" : "px-1.5")}
-        title={viewer.isAdmin ? `${viewer.name} (admin)` : viewer.name}
+        {...tipProps(viewer.isAdmin ? `${viewer.name} (admin)` : viewer.name)}
       >
         <Avatar
           name={viewer.name}
@@ -1485,6 +1480,7 @@ function Toolbar(props: FeedbackToolbarProps) {
   const toolbar = (
     <motion.div
       {...uiProps}
+      {...tip.areaProps}
       initial={false}
       animate={{
         left: barBox.left,
@@ -1545,7 +1541,7 @@ function Toolbar(props: FeedbackToolbarProps) {
           <button
             type="button"
             {...dock.handleProps}
-            title="Drag to move, or click to dock to the next edge"
+            {...tipProps("Drag to move")}
             aria-label="Move the toolbar: drag it, click to dock it to the next edge, or use the arrow keys"
             className={cn(
               "flex shrink-0 touch-none items-center justify-center rounded-full text-zinc-400 hover:bg-white/10 hover:text-zinc-200",
@@ -1567,7 +1563,7 @@ function Toolbar(props: FeedbackToolbarProps) {
               focusAfterToggle.current = true;
               collapse(true);
             }}
-            title={hideLabel}
+            {...tipProps("Hide", shortcut)}
             aria-label={hideLabel}
             className={cn(
               "flex size-9 shrink-0 items-center justify-center rounded-full text-zinc-400 hover:bg-white/10 hover:text-white",
@@ -1602,7 +1598,7 @@ function Toolbar(props: FeedbackToolbarProps) {
             focusAfterToggle.current = true;
             collapse(false);
           }}
-          title={showLabel}
+          {...tipProps("Show feedback", shortcut)}
           aria-label={showLabel}
           className={cn(
             "absolute inset-0 flex items-center justify-center rounded-full text-zinc-300 hover:text-white",
@@ -1633,6 +1629,59 @@ function Toolbar(props: FeedbackToolbarProps) {
         ) : null}
       </AnimatePresence>
     </motion.div>
+  );
+
+  // The name of the hovered icon, on the inner side of the toolbar.
+  const tipPlacement = (() => {
+    const button = tip.element;
+    // The list and the drawing hint already use that place.
+    if (!button?.isConnected || panelOpen || mode === "draw") return null;
+    // Layout offsets, not the live box: the toolbar may still be moving there.
+    const x = collapsed
+      ? (barRect.left + barRect.right) / 2
+      : barRect.left + button.offsetLeft + button.offsetWidth / 2;
+    const y = collapsed
+      ? (barRect.top + barRect.bottom) / 2
+      : barRect.top + button.offsetTop + button.offsetHeight / 2;
+    if (vertical) {
+      return edge === "left"
+        ? { style: { left: barRect.right + 8, top: y, translate: "0 -50%" }, offset: { x: -4, y: 0 } }
+        : { style: { right: window.innerWidth - barRect.left + 8, top: y, translate: "0 -50%" }, offset: { x: 4, y: 0 } };
+    }
+    // Close to a corner, the tip lines up with the screen instead of leaving it.
+    const along =
+      x < TIP_ROOM
+        ? { left: 8 }
+        : x > window.innerWidth - TIP_ROOM
+          ? { right: 8 }
+          : { left: x, translate: "-50% 0" };
+    return edge === "bottom"
+      ? { style: { ...along, bottom: window.innerHeight - barRect.top + 8 }, offset: { x: 0, y: 4 } }
+      : { style: { ...along, top: barRect.bottom + 8 }, offset: { x: 0, y: -4 } };
+  })();
+  const tipBubble = (
+    <AnimatePresence>
+      {tip.element && tipPlacement ? (
+        <div
+          key="tip"
+          {...uiProps}
+          aria-hidden="true"
+          className="pointer-events-none fixed"
+          style={{ ...tipPlacement.style, zIndex: Z_TOP }}
+        >
+          <motion.span
+            {...popIn(reduceMotion, tipPlacement.offset)}
+            className="flex items-center gap-1.5 rounded-lg bg-zinc-900 px-2.5 py-1 text-[12px] font-medium whitespace-nowrap text-white shadow-[0_0_0_1px_rgb(255_255_255/0.09),0_8px_20px_-8px_rgb(0_0_0/0.5)]"
+            style={UI_STYLE}
+          >
+            {tip.element.dataset.tip}
+            {tip.element.dataset.tipKeys ? (
+              <span className="text-zinc-400">{tip.element.dataset.tipKeys}</span>
+            ) : null}
+          </motion.span>
+        </div>
+      ) : null}
+    </AnimatePresence>
   );
 
   // During a drag, the edge the toolbar will snap to lights up.
@@ -1712,6 +1761,7 @@ function Toolbar(props: FeedbackToolbarProps) {
         {drawBar}
         {panel}
         {toolbar}
+        {tipBubble}
         {toastStack}
       </div>
     </MotionConfig>,

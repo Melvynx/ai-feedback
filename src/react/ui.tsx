@@ -4,7 +4,15 @@ import {
   type TargetAndTransition,
   useReducedMotion,
 } from "motion/react";
-import { useRef, type CSSProperties, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type FocusEvent,
+  type PointerEvent,
+  type ReactNode,
+} from "react";
 import type { FeedbackPoint } from "../types";
 import { UI_ATTRIBUTE, type Point } from "./geometry";
 import { AgentIcon } from "./icons";
@@ -141,6 +149,59 @@ export function SwapIcon({ id, children }: { id: string; children: ReactNode }) 
   );
 }
 
+/** Marks a control whose name shows in a tip, with its shortcut if it has one. */
+export const tipProps = (text: string, keys?: string | null) => ({
+  "data-tip": text,
+  "data-tip-keys": keys ?? undefined,
+});
+
+const TIP_DELAY = 250;
+
+/**
+ * Names the icon under the mouse, or the one reached with the keyboard. The
+ * first tip waits a moment, then the next ones follow the pointer at once.
+ */
+export function useTip() {
+  const [element, setElement] = useState<HTMLElement | null>(null);
+  const target = useRef<HTMLElement | null>(null);
+  const timer = useRef(0);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  const aim = (next: HTMLElement | null, delay: number) => {
+    if (next === target.current) return;
+    target.current = next;
+    window.clearTimeout(timer.current);
+    if (!next || delay === 0) setElement(next);
+    else timer.current = window.setTimeout(() => setElement(next), delay);
+  };
+  const find = (from: EventTarget) =>
+    (from as Element).closest<HTMLElement>("[data-tip]");
+  /** Hides the tip until the pointer reaches another control. */
+  const hide = () => {
+    window.clearTimeout(timer.current);
+    setElement(null);
+  };
+
+  return {
+    element,
+    hide,
+    areaProps: {
+      onPointerOver: (event: PointerEvent) => {
+        // A finger has no hover: its tip would stay after the tap.
+        if (event.pointerType !== "mouse" || event.buttons) return;
+        aim(find(event.target), element ? 0 : TIP_DELAY);
+      },
+      onPointerLeave: () => aim(null, 0),
+      onPointerDown: hide,
+      onKeyDown: hide,
+      onFocus: (event: FocusEvent) => {
+        if (event.target.matches(":focus-visible")) aim(find(event.target), 0);
+      },
+      onBlur: () => aim(null, 0),
+    },
+  };
+}
+
 export function ToolbarButton(props: {
   label: string;
   icon: ReactNode;
@@ -158,7 +219,7 @@ export function ToolbarButton(props: {
     <button
       type="button"
       onClick={props.onClick}
-      title={props.label}
+      {...(props.iconOnly ? tipProps(props.label) : { title: props.label })}
       aria-label={props.ariaLabel ?? props.label}
       aria-pressed={props.ariaPressed}
       aria-expanded={props.ariaExpanded}
@@ -256,12 +317,11 @@ export function Strokes(props: {
   const trace = props.drawIn && !reduce;
 
   return (
-    <motion.svg
+    // A plain svg: motion 12 keeps the first left and top of a motion.svg, so a
+    // line drawn to the left or up showed away from the pointer.
+    <svg
       width={maxX - minX}
       height={maxY - minY}
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1, transition: { duration: 0.2 } }}
-      exit={{ opacity: 0, transition: { duration: 0.15 } }}
       style={{
         position: "absolute",
         left: origin.x,
@@ -271,49 +331,55 @@ export function Strokes(props: {
       }}
     >
       {props.title ? <title>{props.title}</title> : null}
-      {props.strokes.map((stroke, index) => {
-        const d = stroke
-          .map(
-            ([x, y], pointIndex) =>
-              `${pointIndex === 0 ? "M" : "L"}${x - minX} ${y - minY}`,
-          )
-          .concat(
-            stroke.length === 1
-              ? [`L${stroke[0][0] - minX} ${stroke[0][1] - minY}`]
-              : [],
-          )
-          .join(" ");
-        return (
-          <g key={index}>
-            <motion.path
-              d={d}
-              fill="none"
-              stroke={STROKE_COLOR}
-              strokeWidth={3}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              opacity={props.muted ? 0.35 : 0.9}
-              initial={trace && stroke.length > 1 ? { pathLength: 0 } : false}
-              animate={{ pathLength: 1 }}
-              transition={{ duration: 0.5, ease: EASE, delay: index * 0.08 }}
-            />
-            {props.onClick ? (
-              // Wide invisible line so the drawing is easy to click.
-              <path
+      <motion.g
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1, transition: { duration: 0.2 } }}
+        exit={{ opacity: 0, transition: { duration: 0.15 } }}
+      >
+        {props.strokes.map((stroke, index) => {
+          const d = stroke
+            .map(
+              ([x, y], pointIndex) =>
+                `${pointIndex === 0 ? "M" : "L"}${x - minX} ${y - minY}`,
+            )
+            .concat(
+              stroke.length === 1
+                ? [`L${stroke[0][0] - minX} ${stroke[0][1] - minY}`]
+                : [],
+            )
+            .join(" ");
+          return (
+            <g key={index}>
+              <motion.path
                 d={d}
                 fill="none"
-                stroke="transparent"
-                strokeWidth={16}
+                stroke={STROKE_COLOR}
+                strokeWidth={3}
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                onClick={props.onClick}
-                style={{ pointerEvents: "stroke", cursor: "pointer" }}
+                opacity={props.muted ? 0.35 : 0.9}
+                initial={trace && stroke.length > 1 ? { pathLength: 0 } : false}
+                animate={{ pathLength: 1 }}
+                transition={{ duration: 0.5, ease: EASE, delay: index * 0.08 }}
               />
-            ) : null}
-          </g>
-        );
-      })}
-    </motion.svg>
+              {props.onClick ? (
+                // Wide invisible line so the drawing is easy to click.
+                <path
+                  d={d}
+                  fill="none"
+                  stroke="transparent"
+                  strokeWidth={16}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  onClick={props.onClick}
+                  style={{ pointerEvents: "stroke", cursor: "pointer" }}
+                />
+              ) : null}
+            </g>
+          );
+        })}
+      </motion.g>
+    </svg>
   );
 }
 

@@ -22,7 +22,7 @@ const fr = {
   },
   play: {
     title: "Il y a 3 erreurs dans cette carte. Trouve-les.",
-    text: "Clique sur le bouton, puis sur ce qui cloche dans la carte. Tu peux aussi choisir Draw dans la barre et entourer l’erreur à la main.",
+    text: "Clique sur le bouton, puis sur ce qui cloche dans la carte. Tu peux aussi prendre le crayon dans la barre et entourer l’erreur à la main.",
     cta: "Noter une erreur",
     count: (n: number) => (n === 1 ? "1 note posée sur la carte" : `${n} notes posées sur la carte`),
     reset: "Effacer mes notes",
@@ -116,6 +116,7 @@ const fr = {
       ["shareLink", "-", "(path) => url. Ajoute un bouton pour copier le lien dans la liste."],
       ["focusId", "-", "Ouvre cette note au chargement, par exemple depuis un lien."],
       ["notify", "+", "{ success, error } pour utiliser tes propres notifications."],
+      ["labels", "false", "Affiche le nom de chaque outil à côté de son icône. Sinon, le nom apparaît au survol."],
       ["storageKey", "\"ai-feedback\"", "Préfixe des clés localStorage (position et état réduit)."],
       ["hotkey", "\"alt+shift+f\"", "Raccourci qui masque et affiche la barre. false le désactive."],
       ["pollInterval", "30000", "Délai en ms entre deux lectures quand l’adaptateur n’a pas subscribe."],
@@ -180,7 +181,7 @@ const en: Copy = {
   },
   play: {
     title: "There are 3 mistakes in this card. Find them.",
-    text: "Click the button, then click what looks wrong in the card. You can also pick Draw in the toolbar and circle the mistake by hand.",
+    text: "Click the button, then click what looks wrong in the card. You can also pick the pencil in the toolbar and circle the mistake by hand.",
     cta: "Note a mistake",
     count: (n: number) => (n === 1 ? "1 note on the card" : `${n} notes on the card`),
     reset: "Clear my notes",
@@ -274,6 +275,7 @@ const en: Copy = {
       ["shareLink", "-", "(path) => url. Adds a copy link button to the list."],
       ["focusId", "-", "Opens this note on load, for example from a link."],
       ["notify", "+", "{ success, error } to use your own notifications."],
+      ["labels", "false", "Shows the name of each tool next to its icon. Otherwise the name appears on hover."],
       ["storageKey", "\"ai-feedback\"", "Prefix of the localStorage keys (position and hidden state)."],
       ["hotkey", "\"alt+shift+f\"", "Shortcut that hides and shows the toolbar. false turns it off."],
       ["pollInterval", "30000", "Time in ms between two reads when the adapter has no subscribe."],

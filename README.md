@@ -104,6 +104,7 @@ With Convex the list is live: a new note or reply shows up for everyone at once.
 | `shareLink` | none | `(path) => url`. Adds a "copy link" button to the list. |
 | `focusId` | none | Opens this note on load, e.g. from an `?feedbackId=` link. |
 | `notify` | built-in toasts | `{ success, error }` to use your own toasts (sonner, etc.). |
+| `labels` | `false` | Shows the name of each tool next to its icon. Otherwise the name appears on hover. |
 | `storageKey` | `"ai-feedback"` | Prefix of the localStorage keys for position and hidden state. |
 | `hotkey` | `"alt+shift+f"` | Shortcut that hides and shows the toolbar. `false` turns it off. |
 | `pollInterval` | `30000` | How often to refresh when the adapter has no `subscribe`. |
