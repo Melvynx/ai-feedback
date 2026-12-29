@@ -18,7 +18,6 @@ import {
 import { createPortal } from "react-dom";
 import type {
   FeedbackAdapter,
-  FeedbackAnchor,
   FeedbackNotify,
   FeedbackPoint,
   FeedbackRecord,
@@ -26,10 +25,11 @@ import type {
 } from "../types";
 import { FeedbackCard } from "./feedback-card";
 import {
-  createAnchor,
   elementAt,
   normalizePath,
   type Point,
+  type Pointed,
+  pointAt,
   resolveAnchor,
   useLayoutTick,
 } from "./geometry";
@@ -93,7 +93,7 @@ import {
 
 type Mode = "idle" | "comment" | "draw";
 /** A feedback being written: `strokes` are relative to the anchor point. */
-type Draft = { anchor: FeedbackAnchor; strokes: FeedbackPoint[][] };
+type Draft = Pointed & { strokes: FeedbackPoint[][] };
 
 export type FeedbackToolbarProps = {
   /** Where feedback is read and written. */
@@ -289,7 +289,7 @@ function Toolbar(props: FeedbackToolbarProps) {
 
   // Drawing in progress, in page coordinates.
   const liveStrokes = useRef<FeedbackPoint[][]>([]);
-  const drawAnchor = useRef<FeedbackAnchor | null>(null);
+  const drawnAt = useRef<Pointed | null>(null);
   const isDrawing = useRef(false);
   const [, setStrokeVersion] = useState(0);
   const redraw = () => setStrokeVersion((version) => version + 1);
@@ -321,7 +321,7 @@ function Toolbar(props: FeedbackToolbarProps) {
 
   const resetDrawing = () => {
     liveStrokes.current = [];
-    drawAnchor.current = null;
+    drawnAt.current = null;
     isDrawing.current = false;
     redraw();
   };
@@ -349,10 +349,7 @@ function Toolbar(props: FeedbackToolbarProps) {
       await adapter.create({
         path,
         text: text.trim(),
-        anchor: input.anchor,
-        strokes: input.strokes,
-        viewportWidth: window.innerWidth,
-        viewportHeight: window.innerHeight,
+        ...input,
       });
       return { number, id };
     },
@@ -500,10 +497,11 @@ function Toolbar(props: FeedbackToolbarProps) {
 
   /** The drawing in progress, ready to send with its comment. */
   const drawingDraft = (): Draft | null => {
-    const anchor = drawAnchor.current;
-    if (!anchor || liveStrokes.current.length === 0) return null;
+    const pointed = drawnAt.current;
+    if (!pointed || liveStrokes.current.length === 0) return null;
+    const { anchor } = pointed;
     return {
-      anchor,
+      ...pointed,
       strokes: liveStrokes.current.map((stroke) =>
         stroke.map(([x, y]) => [x - anchor.x, y - anchor.y] as FeedbackPoint),
       ),
@@ -511,8 +509,8 @@ function Toolbar(props: FeedbackToolbarProps) {
   };
 
   const onDrawStart = (event: { clientX: number; clientY: number }) => {
-    if (!drawAnchor.current) {
-      drawAnchor.current = createAnchor(event.clientX, event.clientY);
+    if (!drawnAt.current) {
+      drawnAt.current = pointAt(event.clientX, event.clientY);
     }
     isDrawing.current = true;
     liveStrokes.current = [
@@ -545,7 +543,7 @@ function Toolbar(props: FeedbackToolbarProps) {
 
   const undoStroke = () => {
     liveStrokes.current = liveStrokes.current.slice(0, -1);
-    if (liveStrokes.current.length === 0) drawAnchor.current = null;
+    if (liveStrokes.current.length === 0) drawnAt.current = null;
     redraw();
   };
 
@@ -896,7 +894,7 @@ function Toolbar(props: FeedbackToolbarProps) {
       lastPointer.current = null;
       setHoverRect(null);
       setText("");
-      setDraft({ anchor: createAnchor(x, y), strokes: [] });
+      setDraft({ ...pointAt(x, y), strokes: [] });
     },
     drawStart: onDrawStart,
     drawMove: onDrawMove,

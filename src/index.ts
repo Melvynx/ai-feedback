@@ -8,6 +8,8 @@ export type {
   FeedbackAdapter,
   FeedbackAnchor,
   FeedbackAuthor,
+  FeedbackContext,
+  FeedbackLayout,
   FeedbackNotify,
   FeedbackPoint,
   FeedbackRecord,

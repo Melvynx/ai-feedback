@@ -13,6 +13,7 @@ import { type GenericId, v } from "convex/values";
 import { createAgentHandler } from "../../agent/handler";
 import type {
   FeedbackAuthor,
+  FeedbackContext,
   FeedbackRecord,
   FeedbackReply,
   FeedbackViewer,
@@ -31,6 +32,41 @@ const anchorValidator = v.object({
   ratioY: v.number(),
   x: v.number(),
   y: v.number(),
+});
+
+const layoutValidator = v.union(
+  v.literal("phone"),
+  v.literal("tablet"),
+  v.literal("computer"),
+);
+
+/** What the reviewer had in front of them. Same fields as `FeedbackContext`. */
+const contextValidator = v.object({
+  device: layoutValidator,
+  browser: v.string(),
+  os: v.string(),
+  screenWidth: v.number(),
+  screenHeight: v.number(),
+  pixelRatio: v.number(),
+  touch: v.boolean(),
+  zoom: v.number(),
+  textSize: v.number(),
+  scrollY: v.number(),
+  colorScheme: v.union(v.literal("light"), v.literal("dark")),
+  reducedMotion: v.boolean(),
+  language: v.string(),
+  search: v.string(),
+  element: v.union(
+    v.object({
+      tag: v.string(),
+      text: v.string(),
+      left: v.number(),
+      top: v.number(),
+      width: v.number(),
+      height: v.number(),
+    }),
+    v.null(),
+  ),
 });
 
 const authorValidator = v.object({
@@ -60,6 +96,8 @@ export const feedbackTable = defineTable({
   strokes: strokesValidator,
   viewportWidth: v.number(),
   viewportHeight: v.number(),
+  // Optional: notes created before 0.5.0 have none.
+  context: v.optional(contextValidator),
   status: statusValidator,
   authorId: v.string(),
   author: authorValidator,
@@ -106,12 +144,30 @@ type FeedbackDoc = {
   strokes: number[][][];
   viewportWidth: number;
   viewportHeight: number;
+  context?: FeedbackContext;
   status: "open" | "resolved";
   authorId: string;
   author: FeedbackAuthor;
   replies: (Omit<FeedbackReply, "createdAt"> & { createdAt: number })[];
   resolvedAt: number | null;
 };
+
+/** The browser sends these texts: keep each one short. */
+function shortContext(context: FeedbackContext): FeedbackContext {
+  const { element } = context;
+  return {
+    ...context,
+    browser: context.browser.slice(0, 60),
+    os: context.os.slice(0, 60),
+    language: context.language.slice(0, 40),
+    search: context.search.slice(0, 500),
+    element: element && {
+      ...element,
+      tag: element.tag.slice(0, 60),
+      text: element.text.slice(0, 200),
+    },
+  };
+}
 
 const iso = (time: number) => new Date(time).toISOString();
 
@@ -126,6 +182,7 @@ function toRecord(doc: FeedbackDoc): FeedbackRecord {
     ),
     viewportWidth: doc.viewportWidth,
     viewportHeight: doc.viewportHeight,
+    context: doc.context,
     status: doc.status,
     author: doc.author,
     replies: doc.replies.map((reply) => ({
@@ -250,6 +307,7 @@ export function feedbackFunctions(options: FeedbackFunctionsOptions) {
       strokes: strokesValidator,
       viewportWidth: v.number(),
       viewportHeight: v.number(),
+      context: v.optional(contextValidator),
     },
     handler: async (ctx, args): Promise<FeedbackRecord> => {
       const current = await requireViewer(ctx);
@@ -285,6 +343,7 @@ export function feedbackFunctions(options: FeedbackFunctionsOptions) {
         ),
         viewportWidth: round(args.viewportWidth),
         viewportHeight: round(args.viewportHeight),
+        context: args.context && shortContext(args.context),
         status: "open",
         authorId: current.id,
         author: toAuthor(current),

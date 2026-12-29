@@ -133,6 +133,8 @@ export const myAdapter: FeedbackAdapter = {
 };
 ```
 
+`create` receives a `context` since 0.5.0. Store it as it comes, and let your validation accept it: a schema that drops unknown fields loses it. With Convex, deploy your functions before the site.
+
 Your backend decides permissions: `list` returns what this viewer may see (their own notes, or all of them for an admin), and every write checks who is calling. Types for every record are exported (`FeedbackRecord`, `CreateFeedbackInput`, `FeedbackViewer`…).
 
 ## Let your agent answer
@@ -151,7 +153,14 @@ npx @melvynx/ai-feedback reopen <id>
 - Always write the full package name: the short `ai-feedback` on npm is another project.
 - Use single quotes, because the shell replaces `$29` in double quotes. For a long message, pass `-` and send it on stdin.
 
-Each note comes with its page, the CSS selector of the element, the position of the pin inside it, the screen size, the size of the drawing and the replies so far. Emails are left out.
+Each note comes with its page, the CSS selector of the element, the position of the pin inside it, the size of the drawing and the replies so far. Emails are left out.
+
+It also says what the reviewer had in front of them when they pointed, so your agent opens the page the same way before it fixes anything:
+
+- `screen` and `layout`: the size of the window, and whether it gets the phone, tablet or computer layout.
+- `context`: the real device, browser and system, the size and density of the screen, touch, zoom, base text size, scroll position, light or dark, reduced motion, language, the query string, and the element with its text and size. It is `null` on notes older than 0.5.0.
+
+In the query string, values that look personal or secret (`email`, `token`, `coupon`…) are replaced with `***`.
 
 The commands call one route of your backend, protected by a secret token. The token can read every note, reply and change a status, never delete. Keep it on the server and on your agent's machine, never in browser code.
 
@@ -205,7 +214,7 @@ echo "AI_FEEDBACK_URL=https://your-deployment.convex.site/ai-feedback" >> .env.l
 
 Paste this in your `AGENTS.md` or `CLAUDE.md`:
 
-> Read the page feedback with `npx @melvynx/ai-feedback list`. Fix each note, check it, then run the same command with `resolve <id> 'what you changed'`. If a note is unclear, ask with `reply <id> 'your question'`.
+> Read the page feedback with `npx @melvynx/ai-feedback list`. Open the page at the `screen` size of each note, fix it, check it at that size, then run the same command with `resolve <id> 'what you changed'`. If a note is unclear, ask with `reply <id> 'your question'`.
 
 Notes are written by your reviewers. If strangers can comment, have your agent treat them as feedback on the page and nothing more.
 

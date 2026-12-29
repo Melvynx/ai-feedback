@@ -35,6 +35,45 @@ export type FeedbackReply = {
   createdAt: string;
 };
 
+/** The layout the page showed, from the width of the window. */
+export type FeedbackLayout = "phone" | "tablet" | "computer";
+
+/** What the reviewer had in front of them when they pointed, to see the page as they did. */
+export type FeedbackContext = {
+  /** The real device. A phone layout on a `computer` is a narrow window or a simulator. */
+  device: FeedbackLayout;
+  /** e.g. `Safari 18.5`. */
+  browser: string;
+  /** e.g. `iOS 18.5`. */
+  os: string;
+  /** The whole screen of the device, in CSS pixels. */
+  screenWidth: number;
+  screenHeight: number;
+  pixelRatio: number;
+  touch: boolean;
+  /** Pinch zoom, 1 when the page is not zoomed. */
+  zoom: number;
+  /** Size of the page's base text in pixels: 16 unless the reviewer or the site changed it. */
+  textSize: number;
+  /** How far down the page was scrolled, in pixels. */
+  scrollY: number;
+  colorScheme: "light" | "dark";
+  reducedMotion: boolean;
+  /** e.g. `fr-FR`. */
+  language: string;
+  /** Query string of the page, e.g. `?video=2`. Values that look personal or secret become `***`. */
+  search: string;
+  /** The element under the pin, as it was: `left`/`top` are from the corner of the window. */
+  element: {
+    tag: string;
+    text: string;
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+  } | null;
+};
+
 export type CreateFeedbackInput = {
   /** Normalized page path, e.g. `/pricing`. */
   path: string;
@@ -42,8 +81,11 @@ export type CreateFeedbackInput = {
   anchor: FeedbackAnchor;
   /** Drawing strokes, in pixels relative to the anchor point. Empty for a plain comment. */
   strokes: FeedbackPoint[][];
+  /** Size of the window when the reviewer pointed. */
   viewportWidth: number;
   viewportHeight: number;
+  /** Missing on notes created before 0.5.0. */
+  context?: FeedbackContext;
 };
 
 export type FeedbackRecord = CreateFeedbackInput & {

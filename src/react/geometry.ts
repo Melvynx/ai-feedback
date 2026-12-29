@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import type { FeedbackAnchor } from "../types";
+import { readDevice, safeSearch } from "../context";
+import type { CreateFeedbackInput, FeedbackAnchor } from "../types";
 
 export type Point = { x: number; y: number };
 
@@ -129,7 +130,7 @@ function getSelector(element: Element) {
 
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
 
-export function createAnchor(clientX: number, clientY: number): FeedbackAnchor {
+function createAnchor(clientX: number, clientY: number): FeedbackAnchor {
   const x = clientX + window.scrollX;
   const y = clientY + window.scrollY;
   const element = elementAt(clientX, clientY);
@@ -146,6 +147,65 @@ export function createAnchor(clientX: number, clientY: number): FeedbackAnchor {
     ratioY: clamp01((clientY - rect.top) / (rect.height || 1)),
     x,
     y,
+  };
+}
+
+/** What the element shows, for whoever fixes it. Never what someone typed in a field. */
+function textOf(element: Element) {
+  const text =
+    (element instanceof HTMLElement && element.innerText) ||
+    element.getAttribute("aria-label") ||
+    element.getAttribute("alt") ||
+    element.getAttribute("placeholder") ||
+    "";
+  return text.replace(/\s+/g, " ").trim().slice(0, 160);
+}
+
+export type Pointed = Pick<
+  CreateFeedbackInput,
+  "anchor" | "viewportWidth" | "viewportHeight" | "context"
+>;
+
+/**
+ * Where the reviewer points and what they see right then. Read before they
+ * write: the keyboard, a turned phone or a resized window would change it.
+ */
+export function pointAt(clientX: number, clientY: number): Pointed {
+  const element = elementAt(clientX, clientY);
+  const rect = element?.getBoundingClientRect();
+  const matches = (query: string) => window.matchMedia(query).matches;
+  const round = Math.round;
+
+  return {
+    anchor: createAnchor(clientX, clientY),
+    viewportWidth: window.innerWidth,
+    viewportHeight: window.innerHeight,
+    context: {
+      ...readDevice(navigator.userAgent, navigator.maxTouchPoints),
+      screenWidth: window.screen.width,
+      screenHeight: window.screen.height,
+      pixelRatio: round(window.devicePixelRatio * 100) / 100,
+      touch: matches("(pointer: coarse)"),
+      zoom: round((window.visualViewport?.scale ?? 1) * 100) / 100,
+      textSize:
+        parseFloat(getComputedStyle(document.documentElement).fontSize) || 16,
+      scrollY: round(window.scrollY),
+      colorScheme: matches("(prefers-color-scheme: dark)") ? "dark" : "light",
+      reducedMotion: matches("(prefers-reduced-motion: reduce)"),
+      language: navigator.language,
+      search: safeSearch(window.location.search),
+      element:
+        element && rect
+          ? {
+              tag: element.tagName.toLowerCase(),
+              text: textOf(element),
+              left: round(rect.left),
+              top: round(rect.top),
+              width: round(rect.width),
+              height: round(rect.height),
+            }
+          : null,
+    },
   };
 }
 

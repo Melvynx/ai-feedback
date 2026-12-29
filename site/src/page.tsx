@@ -292,7 +292,7 @@ export function Page({ copy }: { copy: Copy }) {
               {agent.caption}
               {note ? <CopyButton key={note.id} text={`${agent.prompt}\n${describe(note)}`} label={agent.copy} done={copy.copied} showLabel className="bg-white/10 px-4 text-white hover:bg-white/20 max-sm:my-2" /> : null}
             </figcaption>
-            <pre className="min-h-72 px-4 pt-3 pb-4 font-mono text-[13px] leading-6 break-words whitespace-pre-wrap">{note ? describe(note) : agent.empty}</pre>
+            <pre tabIndex={0} className="max-h-[30rem] min-h-72 overflow-y-auto px-4 pt-3 pb-4 font-mono text-[13px] leading-6 break-words whitespace-pre-wrap">{note ? describe(note) : agent.empty}</pre>
           </figure>
         </section>
 

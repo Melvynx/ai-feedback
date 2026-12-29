@@ -42,7 +42,7 @@ const fr = {
   },
   agent: {
     title: "Ton agent reçoit l’élément exact à corriger",
-    text: "Un message du genre « le bouton en bas est bizarre » oblige à deviner. Ici, chaque note enregistre la page, le sélecteur CSS de l’élément, la taille de l’écran et le dessin.",
+    text: "Un message du genre « le bouton en bas est bizarre » oblige à deviner. Ici, chaque note enregistre la page, le sélecteur CSS de l’élément, l’appareil, la taille de l’écran et le dessin.",
     text2: "Depuis son terminal, il lit les notes ouvertes, répond dans la discussion et marque la note comme résolue. Ton client voit la réponse sans quitter la page.",
     setup: "Brancher ton agent",
     copy: "Copier la note",
@@ -98,7 +98,7 @@ const fr = {
     agentApiNote: "En production, ajoute le même jeton aux variables de ton hébergeur et mets l’adresse de ton site.",
     agentUse: "Donne ensuite cette consigne à ton agent, ou garde-la dans ton AGENTS.md :",
     agentRule:
-      "Read the page feedback with `npx @melvynx/ai-feedback list`. Fix each note, check it, then run the same command with `resolve <id> 'what you changed'`. If a note is unclear, ask with `reply <id> 'your question'`.",
+      "Read the page feedback with `npx @melvynx/ai-feedback list`. Open the page at the `screen` size of each note, fix it, check it at that size, then run the same command with `resolve <id> 'what you changed'`. If a note is unclear, ask with `reply <id> 'your question'`.",
     copy: "Copier le code",
   },
   docs: {
@@ -202,7 +202,7 @@ const en: Copy = {
   },
   agent: {
     title: "Your agent gets the exact element to fix",
-    text: "A message like “the button at the bottom looks off” leaves everyone guessing. Here, each note records the page, the element’s CSS selector, the screen size and the drawing.",
+    text: "A message like “the button at the bottom looks off” leaves everyone guessing. Here, each note records the page, the element’s CSS selector, the device, the screen size and the drawing.",
     text2: "From its terminal, it reads the open notes, answers in the thread and marks the note resolved. Your client sees the answer without leaving the page.",
     setup: "Connect your agent",
     copy: "Copy the note",
@@ -258,7 +258,7 @@ const en: Copy = {
     agentApiNote: "In production, add the same token to your host’s variables and use your site’s address.",
     agentUse: "Then give this instruction to your agent, or keep it in your AGENTS.md:",
     agentRule:
-      "Read the page feedback with `npx @melvynx/ai-feedback list`. Fix each note, check it, then run the same command with `resolve <id> 'what you changed'`. If a note is unclear, ask with `reply <id> 'your question'`.",
+      "Read the page feedback with `npx @melvynx/ai-feedback list`. Open the page at the `screen` size of each note, fix it, check it at that size, then run the same command with `resolve <id> 'what you changed'`. If a note is unclear, ask with `reply <id> 'your question'`.",
     copy: "Copy the code",
   },
   docs: {

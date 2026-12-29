@@ -1,5 +1,6 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { layoutOf } from "../context";
 import type { FeedbackRecord, FeedbackViewer } from "../types";
 import {
   CheckIcon,
@@ -22,6 +23,12 @@ import {
   SURFACE,
   SwapIcon,
 } from "./ui";
+
+/** Where it was written, on hover: `427 × 924 · Safari 18.5 · iOS 18.5`. */
+function screenTitle({ viewportWidth, viewportHeight, context }: FeedbackRecord) {
+  const size = `${viewportWidth} × ${viewportHeight}`;
+  return [size, context?.browser, context?.os].filter(Boolean).join(" · ");
+}
 
 /** One feedback opened from its pin: text, thread, reply box and actions. */
 export function FeedbackCard(props: {
@@ -99,8 +106,9 @@ export function FeedbackCard(props: {
             {record.author.name}
           </p>
           <p className="flex min-w-0 items-center gap-1.5 text-[11px] text-zinc-400">
-            <span className="truncate">
-              {formatDate(record.createdAt)} · screen {record.viewportWidth}px
+            <span className="truncate" title={screenTitle(record)}>
+              {formatDate(record.createdAt)} · {layoutOf(record.viewportWidth)}{" "}
+              {record.viewportWidth}px
             </span>
             {resolved ? (
               <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-white/10 px-1.5 text-zinc-300">

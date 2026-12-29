@@ -1,4 +1,11 @@
-import type { FeedbackRecord, FeedbackReply, FeedbackStatus } from "../types";
+import { layoutOf } from "../context";
+import type {
+  FeedbackContext,
+  FeedbackLayout,
+  FeedbackRecord,
+  FeedbackReply,
+  FeedbackStatus,
+} from "../types";
 
 const MAX_TEXT = 2000;
 const MAX_NAME = 60;
@@ -15,7 +22,12 @@ export type AgentNote = {
   selector: string | null;
   /** Where the pin sits inside that element. */
   position: string;
+  /** Size of the window, e.g. `427x924`. Check the fix at this size. */
   screen: string;
+  /** The layout that width gets. A note on `phone` is about the phone layout, not the others. */
+  layout: FeedbackLayout;
+  /** What else the reviewer had in front of them, or null on notes older than 0.5.0. */
+  context: FeedbackContext | null;
   drawing: string | null;
   replies: { author: string; text: string; createdAt: string }[];
 };
@@ -44,6 +56,8 @@ export function describeFeedback(record: FeedbackRecord): AgentNote {
     selector,
     position: `${Math.round(ratioX * 100)}% x, ${Math.round(ratioY * 100)}% y`,
     screen: `${record.viewportWidth}x${record.viewportHeight}`,
+    layout: layoutOf(record.viewportWidth),
+    context: record.context ?? null,
     drawing: describeDrawing(record.strokes),
     replies: (record.replies ?? []).map((reply) => ({
       author: reply.author.name,
