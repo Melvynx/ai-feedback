@@ -298,7 +298,7 @@ function Toolbar(props: FeedbackToolbarProps) {
   const focusHandled = useRef(false);
   const miniRef = useRef<HTMLButtonElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
-  useLayoutTick();
+  useLayoutTick(!prefs.collapsed && (reviews.length > 0 || mode !== "idle"));
   useViewport();
 
   const bar = useSize<HTMLDivElement>();
@@ -403,6 +403,7 @@ function Toolbar(props: FeedbackToolbarProps) {
 
   const focusReview = (review: FeedbackRecord, mayScroll = true) => {
     const position = resolveAnchor(review.anchor);
+    if (!position) return;
     // Already on screen: open it where it is.
     if (mayScroll && !isInView(position.y)) {
       window.scrollTo({
@@ -547,16 +548,15 @@ function Toolbar(props: FeedbackToolbarProps) {
     redraw();
   };
 
-  const draftPosition = draft ? resolveAnchor(draft.anchor) : null;
+  const draftAnchor = draft?.anchor ?? drawnAt.current?.anchor;
+  const draftPosition = draftAnchor ? resolveAnchor(draftAnchor) : null;
   // Between two strokes, the comment box waits beside the drawing.
   const liveDraft =
     mode === "draw" && !isDrawing.current && !draft ? drawingDraft() : null;
-  const composer =
-    draft && draftPosition
-      ? { draft, base: draftPosition }
-      : liveDraft
-        ? { draft: liveDraft, base: liveDraft.anchor }
-        : null;
+  const pendingDraft = draft ?? liveDraft;
+  const composer = pendingDraft && draftPosition
+    ? { draft: pendingDraft, base: draftPosition }
+    : null;
   const composerKey = composer
     ? [
         composer.draft.anchor.x,
@@ -567,19 +567,27 @@ function Toolbar(props: FeedbackToolbarProps) {
   const placeComposer = useCardPlacement(composerKey);
   const isDrawingComment = Boolean(composer?.draft.strokes.length);
   const canSend = !createAction.pending && Boolean(text.trim());
-  const openReview = reviews.find((review) => review.id === openId) ?? null;
+  // Measure each target once. The list keeps its original numbering across tab changes.
+  const positions = reviews.map((review) => {
+    if (prefs.collapsed) return null;
+    if (review.status === "resolved" && !panelOpen && review.id !== openId) return null;
+    return resolveAnchor(review.anchor);
+  });
+  const openIndex = reviews.findIndex((review) => review.id === openId);
+  const openPosition = positions[openIndex];
+  const openReview = openPosition ? reviews[openIndex] : null;
   const placeOpenCard = useCardPlacement(openReview?.id ?? null);
   const openCount = reviews.filter((review) => review.status === "open").length;
   /**
    * Resolved feedback stays off the page unless it is opened or its section
    * is expanded in the list, so old notes don't bury the open ones.
    */
-  const pinnedReviews = reviews.filter(
-    (review) =>
-      review.status === "open" ||
-      review.id === openId ||
-      (panelOpen && showResolved === true),
-  );
+  const pinnedReviews = reviews.flatMap((review, index) => {
+    const base = positions[index];
+    if (!base) return [];
+    if (review.status === "resolved" && review.id !== openId && !(panelOpen && showResolved)) return [];
+    return [{ review, index, base }];
+  });
   const isMac = /Mac|iPhone|iPad/.test(navigator.userAgent);
   const shortcut = hotkey ? hotkeyLabel(hotkey, isMac) : null;
   const commentShortcut = commentHotkey
@@ -616,8 +624,7 @@ function Toolbar(props: FeedbackToolbarProps) {
     if (canSend) void createAction.mutate(target).catch(() => {});
   };
 
-  const openCardStyle = (review: FeedbackRecord) => {
-    const base = resolveAnchor(review.anchor);
+  const openCardStyle = (review: FeedbackRecord, base: Point) => {
     return placeOpenCard(base, origin, () =>
       placeCard(
         feedbackArea(base, review.strokes, true),
@@ -643,11 +650,11 @@ function Toolbar(props: FeedbackToolbarProps) {
     >
       <AnimatePresence>
         {!prefs.collapsed
-          ? pinnedReviews.map((review) => (
+          ? pinnedReviews.map(({ review, base }) => (
               <Strokes
                 key={`strokes-${review.id}`}
                 strokes={review.strokes}
-                base={resolveAnchor(review.anchor)}
+                base={base}
                 toLocal={toLocal}
                 muted={review.status === "resolved"}
                 title={review.text || undefined}
@@ -660,10 +667,13 @@ function Toolbar(props: FeedbackToolbarProps) {
           : null}
       </AnimatePresence>
 
-      {liveStrokes.current.length > 0 ? (
+      {liveStrokes.current.length > 0 && draftPosition && drawnAt.current ? (
         <Strokes
           strokes={liveStrokes.current}
-          base={{ x: 0, y: 0 }}
+          base={{
+            x: draftPosition.x - drawnAt.current.anchor.x,
+            y: draftPosition.y - drawnAt.current.anchor.y,
+          }}
           toLocal={toLocal}
         />
       ) : null}
@@ -678,9 +688,8 @@ function Toolbar(props: FeedbackToolbarProps) {
 
       <AnimatePresence>
         {!prefs.collapsed
-          ? pinnedReviews.map((review, pinIndex) => {
-              const index = reviews.indexOf(review);
-              const position = toLocal(resolveAnchor(review.anchor));
+          ? pinnedReviews.map(({ review, index, base }, pinIndex) => {
+              const position = toLocal(base);
               const resolved = review.status === "resolved";
               const isOpen = openId === review.id;
               return (
@@ -849,13 +858,13 @@ function Toolbar(props: FeedbackToolbarProps) {
       </AnimatePresence>
 
       <AnimatePresence>
-        {openReview && !draft && !prefs.collapsed ? (
+        {openReview && openPosition && !draft && !prefs.collapsed ? (
           <FeedbackCard
             key={openReview.id}
             record={openReview}
-            number={reviews.indexOf(openReview) + 1}
+            number={openIndex + 1}
             viewer={viewer}
-            style={openCardStyle(openReview)}
+            style={openCardStyle(openReview, openPosition)}
             onClose={() => setOpenId(null)}
             onDelete={() =>
               void deleteAction.mutate(openReview.id).catch(() => {})
@@ -1014,6 +1023,7 @@ function Toolbar(props: FeedbackToolbarProps) {
   const feedbackRow = (review: FeedbackRecord, index: number) => {
     const resolved = review.status === "resolved";
     const number = reviews.indexOf(review) + 1;
+    const hidden = !positions[number - 1];
     const replyCount = review.replies?.length ?? 0;
     return (
       <motion.li
@@ -1033,13 +1043,14 @@ function Toolbar(props: FeedbackToolbarProps) {
       >
         <button
           type="button"
+          disabled={hidden}
           onClick={() => focusReview(review)}
           className={cn(
-            "flex w-full items-start gap-3 rounded-xl px-2.5 py-2 text-left hover:bg-white/[0.06]",
+            "flex w-full items-start gap-3 rounded-xl px-2.5 py-2 text-left enabled:hover:bg-white/[0.06] disabled:cursor-default",
             PRESS,
             FOCUS_RING,
             "focus-visible:outline-offset-0",
-            openId === review.id && "bg-white/[0.08]",
+            !hidden && openId === review.id && "bg-white/[0.08]",
           )}
         >
           <span
@@ -1066,6 +1077,7 @@ function Toolbar(props: FeedbackToolbarProps) {
               {review.text || "Drawing, no text"}
             </span>
             <span className="truncate text-[12px] leading-[1.4] text-zinc-400">
+              {hidden ? "Element not visible · " : ""}
               {review.author.name} · {formatDate(review.createdAt)}
               {review.strokes.length ? " · Drawing" : ""}
               {replyCount

@@ -4,8 +4,8 @@ export type FeedbackPoint = [number, number];
 /**
  * Where a feedback sits on the page. `selector` points at the element under
  * the click and `ratioX`/`ratioY` place the pin inside it, so the pin follows
- * the element when the layout shifts. `x`/`y` (page pixels) are the fallback
- * when the element is gone.
+ * the element when the layout shifts. The pin hides while the element is
+ * missing or hidden. Only a null selector uses `x`/`y` (page pixels) directly.
  */
 export type FeedbackAnchor = {
   selector: string | null;

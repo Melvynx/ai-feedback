@@ -30,11 +30,17 @@ function hasOwnText(element: Element) {
   );
 }
 
-function isRendered(element: Element) {
-  const rect = element.getBoundingClientRect();
-  if (rect.width === 0 && rect.height === 0) return false;
-  const style = getComputedStyle(element);
-  return style.visibility !== "hidden" && style.opacity !== "0";
+function isRendered(element: Element, rect = element.getBoundingClientRect()) {
+  if (!rect.width || !rect.height) return false;
+  if (element.checkVisibility) {
+    return element.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true });
+  }
+  if (getComputedStyle(element).visibility !== "visible") return false;
+  for (let node: Element | null = element; node; node = node.parentElement) {
+    const style = getComputedStyle(node);
+    if (style.opacity === "0" || style.contentVisibility === "hidden") return false;
+  }
+  return true;
 }
 
 /** An element with nothing of its own to show: no children, no text, not media. */
@@ -209,39 +215,39 @@ export function pointAt(clientX: number, clientY: number): Pointed {
   };
 }
 
-/** Page position of an anchor today: on its element if it still exists, else where it was clicked. */
-export function resolveAnchor(anchor: FeedbackAnchor): Point {
-  if (anchor.selector) {
-    let element: Element | null = null;
-    try {
-      element = document.querySelector(anchor.selector);
-    } catch {
-      element = null;
-    }
+/** Only page-level notes use absolute coordinates. An element can return when a tab reopens. */
+export function resolveAnchor(anchor: FeedbackAnchor): Point | null {
+  if (anchor.selector == null) return { x: anchor.x, y: anchor.y };
 
-    if (element) {
-      const rect = element.getBoundingClientRect();
-      if (rect.width > 0 || rect.height > 0) {
-        return {
-          x: rect.left + window.scrollX + anchor.ratioX * rect.width,
-          y: rect.top + window.scrollY + anchor.ratioY * rect.height,
-        };
-      }
-    }
+  let element: Element | null;
+  try {
+    element = document.querySelector(anchor.selector);
+  } catch {
+    return null;
   }
+  if (!element || isToolbarUi(element)) return null;
 
-  return { x: anchor.x, y: anchor.y };
+  const rect = element.getBoundingClientRect();
+  if (!isRendered(element, rect)) return null;
+  return {
+    x: rect.left + window.scrollX + anchor.ratioX * rect.width,
+    y: rect.top + window.scrollY + anchor.ratioY * rect.height,
+  };
 }
 
 /** Re-render when the page layout moves so pins follow their elements. */
-export function useLayoutTick() {
+export function useLayoutTick(active: boolean) {
   const [, setTick] = useState(0);
 
   useEffect(() => {
+    if (!active) return;
     let frame = 0;
     const bump = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => setTick((tick) => tick + 1));
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        setTick((tick) => tick + 1);
+      });
     };
     // Window scroll keeps page coordinates; inner scroll areas do not.
     const onScroll = (event: Event) => {
@@ -250,6 +256,18 @@ export function useLayoutTick() {
 
     const observer = new ResizeObserver(bump);
     observer.observe(document.body);
+    // Switching a tab or closing a popover often leaves the body the same size.
+    // Ignore our own portal, including the animations of pins entering and leaving.
+    const changes = new MutationObserver((records) => {
+      if (records.some(({ target }) =>
+        target instanceof Element && !target.closest("[data-ai-feedback]"),
+      )) bump();
+    });
+    changes.observe(document.documentElement, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+    });
     window.addEventListener("resize", bump);
     document.addEventListener("scroll", onScroll, true);
     const interval = window.setInterval(bump, 1500);
@@ -258,11 +276,12 @@ export function useLayoutTick() {
     return () => {
       cancelAnimationFrame(frame);
       observer.disconnect();
+      changes.disconnect();
       window.removeEventListener("resize", bump);
       document.removeEventListener("scroll", onScroll, true);
       window.clearInterval(interval);
     };
-  }, []);
+  }, [active]);
 }
 
 export function normalizePath(pathname: string) {

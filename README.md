@@ -7,6 +7,7 @@ A feedback toolbar you drop into any React app. Reviewers click **Comment** or *
 ![Toolbar docked at the bottom](docs/toolbar-bottom.png)
 
 - **Comment and draw** on any element. Pins follow their element through layout changes.
+- **Switch tabs or collapse a section.** Pins and drawings disappear while their element is hidden or missing and come back when it returns. The feedback list keeps every note and its original number.
 - **One comment after another**: Comment stays on after you send, so click the next spot right away. `C` turns it on and off. `Esc` closes the comment, then leaves the mode.
 - **Threads**: the author and admins reply under each note; admins resolve and reopen.
 - **Your coding agent answers too**: it reads the open notes from its terminal, replies in the thread and resolves them. See [Let your agent answer](#let-your-agent-answer).
